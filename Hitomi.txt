@@ -1,0 +1,93 @@
+
+Keywords for directory names:
+-----------------------------
+artist[N]
+  0 aoi hitori
+category
+  hitomi
+count
+  20
+date
+  2018-06-03 17:23:00
+gallery_id
+  1234567
+lang
+  es
+language
+  Spanish
+subcategory
+  gallery
+tags[N]
+   0 Ahegao ?
+   1 Anal ?
+   2 Big Ass ?
+   3 Big Breasts ?
+   4 Bikini ?
+   5 Cheating ?
+   6 Cunnilingus ?
+   7 Glasses ?
+   8 Incest
+   9 Inseki
+  10 Milf ?
+  11 Nakadashi ?
+  12 Sister ?
+  13 Sole Female ?
+  14 Sole Male ?
+  15 Swimsuit ?
+title
+  Umi no Yeah!! 2013 - Aniyome wa Anal Dorei Kouhen
+title_jpn
+
+type
+  Manga
+
+
+Keywords for filenames and --filter:
+------------------------------------
+artist[N]
+  0 aoi hitori
+category
+  hitomi
+count
+  20
+date
+  2018-06-03 17:23:00
+extension
+  webp
+extension_original
+  jpg
+filename
+  01
+gallery_id
+  1234567
+lang
+  es
+language
+  Spanish
+num
+  1
+subcategory
+  gallery
+tags[N]
+   0 Ahegao ?
+   1 Anal ?
+   2 Big Ass ?
+   3 Big Breasts ?
+   4 Bikini ?
+   5 Cheating ?
+   6 Cunnilingus ?
+   7 Glasses ?
+   8 Incest
+   9 Inseki
+  10 Milf ?
+  11 Nakadashi ?
+  12 Sister ?
+  13 Sole Female ?
+  14 Sole Male ?
+  15 Swimsuit ?
+title
+  Umi no Yeah!! 2013 - Aniyome wa Anal Dorei Kouhen
+title_jpn
+
+type
+  Manga

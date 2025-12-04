@@ -1,0 +1,120 @@
+Keywords for directory names:
+-----------------------------
+category
+  exhentai
+date
+  2025-10-31 04:00:00
+eh_category
+  Manga
+expunged
+  False
+favorites
+  183
+filecount
+  20
+filesize
+  80530637
+gid
+  3611908
+lang
+  zh
+language
+  Chinese
+parent
+
+rating
+  4.67
+subcategory
+  gallery
+tags[N]
+   0 language:chinese
+   1 language:translated
+   2 artist:ashiomi masato
+   3 female:big ass
+   4 female:big breasts
+   5 female:dark skin
+   6 female:sole female
+   7 female:thigh high boots
+   8 male:sole male
+   9 other:full censorship
+thumb
+  https://ehgt.org/w/02/086/92316-e2zurmyp.webp
+title
+  [Ashiomi Masato] Shinigami Gal ni Ikasareru!! (COMIC Kairakuten 2025-10) [Chinese] [Digital]
+title_jpn
+  [アシオミマサト] 死神ギャルに逝かされる!! (COMIC 快楽天 2025年10月号) [中国翻訳] [DL版]
+token
+  09fc2d1860
+torrentcount
+  1
+uploader
+  dadada12386
+
+Keywords for filenames and --filter:
+------------------------------------
+category
+  exhentai
+cost
+  1
+date
+  2025-10-31 04:00:00
+eh_category
+  Manga
+expunged
+  False
+extension
+  webp
+favorites
+  183
+filecount
+  20
+filename
+  313
+filesize
+  80530637
+gid
+  3611908
+height
+  1808
+image_token
+  5d07a18685
+lang
+  zh
+language
+  Chinese
+num
+  1
+parent
+
+rating
+  4.67
+size
+  591554
+subcategory
+  gallery
+tags[N]
+   0 language:chinese
+   1 language:translated
+   2 artist:ashiomi masato
+   3 female:big ass
+   4 female:big breasts
+   5 female:dark skin
+   6 female:sole female
+   7 female:thigh high boots
+   8 male:sole male
+   9 other:full censorship
+thumb
+  https://ehgt.org/w/02/086/92316-e2zurmyp.webp
+title
+  [Ashiomi Masato] Shinigami Gal ni Ikasareru!! (COMIC Kairakuten 2025-10) [Chinese] [Digital]
+title_jpn
+  [アシオミマサト] 死神ギャルに逝かされる!! (COMIC 快楽天 2025年10月号) [中国翻訳] [DL版]
+token
+  09fc2d1860
+torrentcount
+  1
+uploader
+  dadada12386
+width
+  1280
+[exhentai][info] Use 'https://e-hentai.org/s/5d07a18685/3611908-1' as input URL to continue downloading from the current position
