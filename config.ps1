@@ -1,12 +1,9 @@
 # --- User-configurable variables ---
 
 
-# Variables for Invoke-GalleryDL.
-$DirectoryArgument = 'directory=["{category}", "{artist} ({date:%Y-%m-%d}) ({gallery_id}) {title} ({language})"]'
-# $DirectoryArgument = '{artist} ({date:%Y-%m-%d}) ({gallery_id}) {title} ({language})'
-$FilenameArgument = '{artist} ({date:%Y-%m-%d}) ({gallery_id}) {title} ({language}) ({num} of {count}).{extension}'
-
 $DatabasePath = Join-Path -Path $PSScriptRoot -ChildPath "Hitomi.sqlite3"
+
+# Variables for Invoke-GalleryDL.
 ########################################################
 #Label, URL, Download location, Database Location for skips, Max skips
 $UrlList = @(
@@ -30,7 +27,7 @@ $UrlList = @(
 ############## Big
 # @("big breasts english", "https://hitomi.la/search.html?female%3Abig_breasts%20-female%3Agigantic_breasts%20-female%3Ahuge_breasts%20language%3Aenglish", "F:\Temp\Downloads\Hitomi", "F:\Temp\Downloads\Hitomi\HitomiMetadata.sqlite3", 20),
 
-@("big breasts japanese", "https://hitomi.la/search.html?female%3Abig_breasts%20-female%3Agigantic_breasts%20-female%3Ahuge_breasts%20language%3Ajapanese", "F:\Temp\Downloads\Hitomi", "F:\Temp\Downloads\Hitomi\HitomiMetadata.sqlite3", 20),
+@("big breasts japanese", "https://hitomi.la/search.html?female%3Abig_breasts%20-female%3Agigantic_breasts%20-female%3Ahuge_breasts%20language%3Ajapanese#4400", "F:\Temp\Downloads\Hitomi", "F:\Temp\Downloads\Hitomi\HitomiMetadata.sqlite3", 20),
 
 # @("big breasts korean", "https://hitomi.la/search.html?female%3Abig_breasts%20-female%3Agigantic_breasts%20-female%3Ahuge_breasts%20language%3Akorean", "F:\Temp\Downloads\Hitomi", "F:\Temp\Downloads\Hitomi\HitomiMetadata.sqlite3", 20),
 
@@ -51,13 +48,27 @@ $DirectoryPaths = @(
 	 @("F:\Temp\Downloads\Hitomi\huge breasts japanese", "huge breasts japanese"),
 	 @("F:\Temp\Downloads\Hitomi\huge breasts korean", "huge breasts korean"),
 	 @("F:\Temp\Downloads\Hitomi\big breasts english", "big breasts english"),
-	 @("F:\Temp\Downloads\Hitomi\big breasts korean", "big breasts korean")
+	 @("F:\Temp\Downloads\Hitomi\big breasts korean", "big breasts korean"),
+	 @("F:\Temp\Downloads\Hitomi\big breasts japanese", "big breasts japanese")
 )
 
 #this is temp directory the metadata .json files will be moved to during the execution of Import-GalleryInfo
 $MetadataDir = "F:\Temp\Downloads\Hitomi\Processed Metadata"
 ######################################################################
 # Variables for Download-Gallery.ps1
+# Available placeholders for DirectoryVariable and FilenameVariable:
+# %gallery_id%, %title%, %title_jpn%, %type%, %language%, %lang%, %post_date%
+# %tags%, %artist%, %group_name%, %parody%, %characters%, %count%, %category%
+# %subcategory%, %label%, %Group_else_Artist% (special: uses group_name if available, otherwise artist)
+# Date formatting for %post_date% can be done like this: %post_date_yyyy-MM-dd%
+$DirectoryVariable = "(%Group_else_Artist%)/(%Group_else_Artist%) (%post_date_yyyy-MM-dd%) (%gallery_id%) %title% (%language%)"
+$FilenameVariable  = "(%Group_else_Artist%) (%post_date_yyyy-MM-dd%) (%gallery_id%) %title% (%language%) ({num} of %count%).{extension}"
+
+
+
+
+
+
 $DownloadPath = "F:\Temp\Downloads\Hitomi"
 $ArchiveFilePath = "F:\Temp\Downloads\Hitomi\HitomiMetadata.sqlite3"
 $MaxSkips = 20
