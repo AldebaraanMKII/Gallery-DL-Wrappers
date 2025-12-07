@@ -75,14 +75,14 @@ try {
                 $tempComponent = $component
 
                 # Handle %Group_else_Artist%
-                $groupOrArtistPlaceholder = if (-not [string]::IsNullOrWhiteSpace($gallery.group_name)) { '{group_name}' } else { '{artist}' }
-                $tempComponent = $tempComponent -replace '%Group_else_Artist%', $groupOrArtistPlaceholder
+                $groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($gallery.group_name)) { $gallery.group_name } else { $gallery.artist }
+                $tempComponent = $tempComponent -replace '%Group_else_Artist%', $groupOrArtistValue
 
                 # Handle date format conversion
                 $tempComponent = $tempComponent -replace '%post_date_yyyy-MM-dd%', '{date:%Y-%m-%d}'
 
                 # Convert all other %placeholders% to {placeholders} for gallery-dl
-                $dbColumns = "gallery_id", "title", "title_jpn", "type", "language", "lang", "post_date", "tags", "artist", "group_name", "parody", "characters", "count", "category", "subcategory", "label"
+                $dbColumns = "gallery_id", "title", "title_jpn", "type", "language", "lang", "post_date", "tags", "artist", "group_name", "parody", "characters", "count", "label"
                 foreach ($col in $dbColumns) {
                     # Only replace if not already handled (like post_date for general case)
                     $tempComponent = $tempComponent -replace "%$col%", "{${col}}"
@@ -99,8 +99,8 @@ try {
             # --- Process FilenameVariable into a format string for gallery-dl ---
             $gdlFilenameFormat = $FilenameVariable
             # Handle %Group_else_Artist%
-            $groupOrArtistPlaceholder = if (-not [string]::IsNullOrWhiteSpace($gallery.group_name)) { '{group_name}' } else { '{artist}' }
-            $gdlFilenameFormat = $gdlFilenameFormat -replace '%Group_else_Artist%', $groupOrArtistPlaceholder
+            $groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($gallery.group_name)) { $gallery.group_name } else { $gallery.artist }
+            $gdlFilenameFormat = $gdlFilenameFormat -replace '%Group_else_Artist%', $groupOrArtistValue
             # Handle date format conversion
             $gdlFilenameFormat = $gdlFilenameFormat -replace '%post_date_yyyy-MM-dd%', '{date:%Y-%m-%d}'
             # Convert all other %placeholders% to {placeholders}
@@ -137,10 +137,11 @@ try {
             }
 
             # Sanitize the path that PowerShell has built
-            # Replace invalid path characters with an empty string
+            # Replace invalid path characters with an empty string, but preserve directory separators
             $invalidPathChars = [System.IO.Path]::GetInvalidPathChars()
             $invalidFileNameChars = [System.IO.Path]::GetInvalidFileNameChars()
-            $allInvalidChars = ($invalidPathChars + $invalidFileNameChars | Select-Object -Unique) -join ''
+            # We must preserve '/' and '\' as they are used as directory separators
+            $allInvalidChars = ($invalidPathChars + $invalidFileNameChars | Where-Object { $_ -ne '/' -and $_ -ne '\' } | Select-Object -Unique) -join ''
             $regex = "[$([regex]::Escape($allInvalidChars))]"
             $sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
             
@@ -181,7 +182,8 @@ try {
                 $root.AppendChild($publishingStatus)
 
                 $categories = $xml.CreateElement("ty", "Categories", $tyNamespace)
-                $categories.InnerText = $gallery.category
+                # $categories.InnerText = $gallery.category
+                $categories.InnerText = "hitomi"
                 $root.AppendChild($categories)
 
                 $date = [datetime]::ParseExact($gallery.post_date, "yyyy-MM-dd HH:mm:ss", $null)

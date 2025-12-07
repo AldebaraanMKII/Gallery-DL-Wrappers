@@ -65,14 +65,16 @@ try {
 			parody TEXT,
 			characters TEXT,
 			count INTEGER,
-			category TEXT,
-			subcategory TEXT,
 			label TEXT,
 			downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
 			favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
 			deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
 		);"
-	
+		
+		# category TEXT,
+		# subcategory TEXT,
+		# removed both, because they are always hitomi, gallery
+		
 		# Create the table
 		Invoke-SqliteQuery -DataSource $DatabasePath -Query $createTableQuery
 

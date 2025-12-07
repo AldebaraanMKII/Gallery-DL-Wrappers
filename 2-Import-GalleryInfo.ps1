@@ -174,10 +174,11 @@ try {
 							parody = $fixed_parody -join ', '
 							characters = $fixed_characters -join ', '
 							count = [int]$jsonContent.count
-							category = $jsonContent.category
-							subcategory = $jsonContent.subcategory
 							label = $FixedDirectoryLabel
 						}
+						
+						# category = $jsonContent.category
+						# subcategory = $jsonContent.subcategory
 			
 						# Construct the insert query
 						$columns = $insertData.Keys -join ', '
