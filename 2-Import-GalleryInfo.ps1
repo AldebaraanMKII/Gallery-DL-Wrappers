@@ -1,4 +1,3 @@
-
 <#
 .SYNOPSIS
     Imports gallery metadata from info.json files into a SQLite database.
@@ -40,6 +39,176 @@ Test-PSSQLiteModule
 
 #endregion
 ######################################################
+#region Functions
+
+function Move-And-Rename-Json-Files {
+    param (
+        [string]$SourceDirectory,
+        [string]$DestinationDirectory
+    )
+
+    Write-Host "Moving and renaming json files..." -ForegroundColor Blue
+    
+    if (-not (Test-Path -Path $DestinationDirectory)) {
+        New-Item -Path $DestinationDirectory -ItemType Directory -Force | Out-Null
+    }
+    # Find all info.json files in $SourceDirectory
+    $infoFiles = Get-ChildItem -Path $SourceDirectory -Filter "*.json" -Recurse
+    
+    if ($infoFiles) {
+        # Move files to temp dir
+        foreach ($file in $infoFiles) {
+            if(Test-Path -LiteralPath $file.FullName) {
+                try {
+                    $newName = "$($file.Directory.Name).json"
+                    
+                    # limit filename to 100 characters
+                    $extension = [System.IO.Path]::GetExtension($newName)
+                    $basename  = [System.IO.Path]::GetFileNameWithoutExtension($newName)
+                    
+                    # Truncate the basename to X characters
+                    if ($basename.Length -gt 150) {
+                        $basename = $basename.Substring(0,150)
+                    }
+                    
+                    # Recombine basename + extension
+                    $newName = $basename + $extension
+
+                    $destination = Join-Path $DestinationDirectory $newName
+                    # Write-Host "Moving $($file.FullName) to $destination..." -ForegroundColor Blue
+                    Move-Item -LiteralPath $file.FullName -Destination $destination -Force
+                } catch {
+                    Write-Host "Error moving file $($file.FullName): $_" -ForegroundColor Red
+                }
+            }
+        }
+    }
+    #remove initial metadata directory
+    Remove-Item -Path $SourceDirectory -Recurse -Force
+}
+
+function Archive-Metadata-Files {
+    param (
+        [string]$MetadataDirectory,
+        [string]$DirectoryLabel,
+        [string]$CurrentDate
+    )
+
+    # Create archive
+    $archiveName = "Hitomi_Metadata_($($DirectoryLabel))_$($CurrentDate).7z"
+    $archivePath = Join-Path $PSScriptRoot "Metadata Archives"
+    
+    if (-not (Test-Path -Path $archivePath)) {
+        New-Item -Path $archivePath -ItemType Directory -Force | Out-Null
+    }
+    
+    $archivePathName = Join-Path $archivePath $archiveName
+    
+    if ((Get-ChildItem -Path $MetadataDirectory -ErrorAction SilentlyContinue).Count -gt 0) {
+        if (Get-Command 7z -ErrorAction SilentlyContinue) {
+            Write-Host "Archiving metadata files to $archiveName..." -ForegroundColor Blue
+            $process = Start-Process 7z -ArgumentList "a", "-t7z", "`"$archivePathName`"", "`"$($MetadataDirectory)\*`"" -Wait -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\7z_out.txt"
+            
+            if ($process.ExitCode -eq 0) {
+                Write-Host "Successfully created archive: $archivePathName" -ForegroundColor Green
+            } else {
+                Write-Host "7-Zip failed with exit code $($process.ExitCode)." -ForegroundColor Red
+                Write-Host "The processed metadata files are located in: $MetadataDirectory" -ForegroundColor Yellow
+            }
+        } else {
+            Write-Host "7-Zip (7z.exe) not found in PATH. Skipping archiving." -ForegroundColor Yellow
+            Write-Host "The processed metadata files are located in: $MetadataDirectory" -ForegroundColor Yellow
+        }
+    } else {
+        Write-Host "No metadata files to archive." -ForegroundColor Yellow
+    }
+}
+
+function Add-Metadata-To-Database {
+    param (
+        [string]$MetadataDirectory,
+        [string]$DatabasePath,
+        [string]$DirectoryLabel
+    )
+
+    Write-Host "Adding metadata to database..." -ForegroundColor Blue
+    $infoFiles = Get-ChildItem -Path $MetadataDirectory -Filter "*.json" -Recurse
+
+    foreach ($file in $infoFiles) {
+        try {
+            # Write-Host "Processing file: $($file.FullName)" -ForegroundColor Blue
+            $jsonContent = Get-Content -LiteralPath $file.FullName | ConvertFrom-Json
+            
+            if ($null -eq $jsonContent) {
+                Write-Host "Error: Could not read or parse JSON file: $($file.FullName)" -ForegroundColor Red
+                continue
+            }
+
+            # Check if the gallery already exists in the database
+            $checkQuery = "SELECT 1 FROM Galleries WHERE gallery_id = $($jsonContent.gallery_id)"
+            $exists = Invoke-SqliteQuery -DataSource $DatabasePath -Query $checkQuery
+
+            if ($exists) {
+                Write-Host "Gallery with ID $($jsonContent.gallery_id) already exists in the database. Skipping." -ForegroundColor Yellow
+                continue
+            }
+
+            #fix apostrophe sql errors
+            $fixed_Title       	  = $jsonContent.title 	     -replace "'", "''"
+            $fixed_TitleJPN    	  = $jsonContent.title_jpn   -replace "'", "''"
+            $fixed_tags        	  = $jsonContent.tags        -replace "'", "''"
+            $fixed_artist      	  = $jsonContent.artist      -replace "'", "''"
+            $fixed_group_name  	  = $jsonContent.group       -replace "'", "''"
+            $fixed_parody      	  = $jsonContent.parody      -replace "'", "''"
+            $fixed_characters  	  = $jsonContent.characters  -replace "'", "''"
+            $FixedDirectoryLabel  = $DirectoryLabel          -replace "'", "''"
+
+
+            # Prepare data for insertion
+            $insertData = @{
+                gallery_id = $jsonContent.gallery_id
+                title = $fixed_Title
+                title_jpn = $fixed_TitleJPN
+                type = $jsonContent.type
+                language = $jsonContent.language
+                lang = $jsonContent.lang
+                post_date = $jsonContent.date
+                tags = $fixed_tags -join ', '
+                artist = $fixed_artist -join ', '
+                group_name = $fixed_group_name -join ', '
+                parody = $fixed_parody -join ', '
+                characters = $fixed_characters -join ', '
+                count = [int]$jsonContent.count
+                label = $FixedDirectoryLabel
+            }
+            
+            # category = $jsonContent.category
+            # subcategory = $jsonContent.subcategory
+
+            # Construct the insert query
+            $columns = $insertData.Keys -join ', '
+            $values = ($insertData.GetEnumerator() | ForEach-Object {
+                if ($_.Value -is [int] -or $_.Value -is [double] -or $_.Value -is [decimal]) {
+                    $_.Value
+                } else {
+                    "'$($_.Value)'"
+                }
+            }) -join ', '
+            $insertQuery = "INSERT INTO Galleries ($columns) VALUES ($values)"
+            # Write-Host "Query: $insertQuery"
+            
+            # Insert the data
+            Invoke-SqliteQuery -DataSource $DatabasePath -Query $insertQuery
+            Write-Host "Successfully inserted gallery with ID $($jsonContent.gallery_id) into the database." -ForegroundColor Green
+        }
+        catch {
+            Write-Host "Error: An error occurred while processing file '$($file.FullName)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+        }
+    }
+}
+
+#endregion
+######################################################
 #region Main Process
 try {
 ######################################################
@@ -51,155 +220,15 @@ try {
 			#get the label
 			$DirectoryLabel = $Directory[1]
 ######################################################
-			# rename and move files first
-			Write-Host "Moving and renaming json files..." -ForegroundColor Blue
-			
-			if (-not (Test-Path -Path $MetadataDir)) {
-				New-Item -Path $MetadataDir -ItemType Directory -Force | Out-Null
-			}
-			# Find all info.json files in $Directory[0]
-			$infoFiles = Get-ChildItem -Path $Directory[0] -Filter "*.json" -Recurse
-			
-			if ($infoFiles) {
-				# Move files to temp dir
-				foreach ($file in $infoFiles) {
-					if(Test-Path -LiteralPath $file.FullName) {
-						try {
-							$newName = "$($file.Directory.Name).json"
-							
-							# limit filename to 100 characters
-							$extension = [System.IO.Path]::GetExtension($newName)
-							$basename  = [System.IO.Path]::GetFileNameWithoutExtension($newName)
-							
-							# Truncate the basename to X characters
-							if ($basename.Length -gt 150) {
-								$basename = $basename.Substring(0,150)
-							}
-							
-							# Recombine basename + extension
-							$newName = $basename + $extension
-
-
-							$destination = Join-Path $MetadataDir $newName
-							# Write-Host "Moving $($file.FullName) to $destination..." -ForegroundColor Blue
-							Move-Item -LiteralPath $file.FullName -Destination $destination -Force
-						} catch {
-							Write-Host "Error moving file $($file.FullName): $_" -ForegroundColor Red
-						}
-					}
-				}
-			}
-			#remove initial metadata directory
-			Remove-Item -Path $Directory[0] -Recurse -Force
+			Move-And-Rename-Json-Files -SourceDirectory $Directory[0] -DestinationDirectory $MetadataDir
 ######################################################
-			# add metadata to database
 			# Find all info.json in temp metadata directory
 			$infoFiles = Get-ChildItem -Path $MetadataDir -Filter "*.json" -Recurse
 		
 			if ($infoFiles) {
-				# Create archive
-				$archiveName = "Hitomi_Metadata_($($Directory[1]))_$($CurrentDate).7z"
-				$archivePath = Join-Path $PSScriptRoot "Metadata Archives"
-				
-				if (-not (Test-Path -Path $archivePath)) {
-					New-Item -Path $archivePath -ItemType Directory -Force | Out-Null
-				}
-				
-				$archivePathName = Join-Path $archivePath $archiveName
-				
-				if ((Get-ChildItem -Path $MetadataDir -ErrorAction SilentlyContinue).Count -gt 0) {
-					if (Get-Command 7z -ErrorAction SilentlyContinue) {
-						Write-Host "Archiving metadata files to $archiveName..." -ForegroundColor Blue
-						$process = Start-Process 7z -ArgumentList "a", "-t7z", "`"$archivePathName`"", "`"$($MetadataDir)\*`"" -Wait -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\7z_out.txt"
-						
-						if ($process.ExitCode -eq 0) {
-							Write-Host "Successfully created archive: $archivePathName" -ForegroundColor Green
-							# Write-Host "Removing temporary metadata directory..." -ForegroundColor Blue
-							# Remove-Item -Path $MetadataDir -Recurse -Force
-						} else {
-							Write-Host "7-Zip failed with exit code $($process.ExitCode)." -ForegroundColor Red
-							Write-Host "The processed metadata files are located in: $MetadataDir" -ForegroundColor Yellow
-						}
-					} else {
-						Write-Host "7-Zip (7z.exe) not found in PATH. Skipping archiving." -ForegroundColor Yellow
-						Write-Host "The processed metadata files are located in: $MetadataDir" -ForegroundColor Yellow
-					}
-				} else {
-					Write-Host "No metadata files to archive." -ForegroundColor Yellow
-				}
+				Archive-Metadata-Files -MetadataDirectory $MetadataDir -DirectoryLabel $DirectoryLabel -CurrentDate $CurrentDate
 ######################################################
-				Write-Host "Adding metadata to database..." -ForegroundColor Blue
-				foreach ($file in $infoFiles) {
-					try {
-						# Write-Host "Processing file: $($file.FullName)" -ForegroundColor Blue
-						$jsonContent = Get-Content -LiteralPath $file.FullName | ConvertFrom-Json
-						
-						if ($null -eq $jsonContent) {
-							Write-Host "Error: Could not read or parse JSON file: $($file.FullName)" -ForegroundColor Red
-							continue
-						}
-			
-						# Check if the gallery already exists in the database
-						$checkQuery = "SELECT 1 FROM Galleries WHERE gallery_id = $($jsonContent.gallery_id)"
-						$exists = Invoke-SqliteQuery -DataSource $DatabasePath -Query $checkQuery
-			
-						if ($exists) {
-							Write-Host "Gallery with ID $($jsonContent.gallery_id) already exists in the database. Skipping." -ForegroundColor Yellow
-							continue
-						}
-			
-						#fix apostrophe sql errors
-						$fixed_Title       	  = $jsonContent.title 	     -replace "'", "''"
-						$fixed_TitleJPN    	  = $jsonContent.title_jpn   -replace "'", "''"
-						$fixed_tags        	  = $jsonContent.tags        -replace "'", "''"
-						$fixed_artist      	  = $jsonContent.artist      -replace "'", "''"
-						$fixed_group_name  	  = $jsonContent.group       -replace "'", "''"
-						$fixed_parody      	  = $jsonContent.parody      -replace "'", "''"
-						$fixed_characters  	  = $jsonContent.characters  -replace "'", "''"
-						$FixedDirectoryLabel  = $DirectoryLabel          -replace "'", "''"
-			
-			
-						# Prepare data for insertion
-						$insertData = @{
-							gallery_id = $jsonContent.gallery_id
-							title = $fixed_Title
-							title_jpn = $fixed_TitleJPN
-							type = $jsonContent.type
-							language = $jsonContent.language
-							lang = $jsonContent.lang
-							post_date = $jsonContent.date
-							tags = $fixed_tags -join ', '
-							artist = $fixed_artist -join ', '
-							group_name = $fixed_group_name -join ', '
-							parody = $fixed_parody -join ', '
-							characters = $fixed_characters -join ', '
-							count = [int]$jsonContent.count
-							label = $FixedDirectoryLabel
-						}
-						
-						# category = $jsonContent.category
-						# subcategory = $jsonContent.subcategory
-			
-						# Construct the insert query
-						$columns = $insertData.Keys -join ', '
-						$values = ($insertData.GetEnumerator() | ForEach-Object {
-							if ($_.Value -is [int] -or $_.Value -is [double] -or $_.Value -is [decimal]) {
-								$_.Value
-							} else {
-								"'$($_.Value)'"
-							}
-						}) -join ', '
-						$insertQuery = "INSERT INTO Galleries ($columns) VALUES ($values)"
-						# Write-Host "Query: $insertQuery"
-						
-						# Insert the data
-						Invoke-SqliteQuery -DataSource $DatabasePath -Query $insertQuery
-						Write-Host "Successfully inserted gallery with ID $($jsonContent.gallery_id) into the database." -ForegroundColor Green
-					}
-					catch {
-						Write-Host "Error: An error occurred while processing file '$($file.FullName)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
-					}
-				}
+				Add-Metadata-To-Database -MetadataDirectory $MetadataDir -DatabasePath $DatabasePath -DirectoryLabel $DirectoryLabel
 ######################################################
 				# Post-process metadata files
 				#
