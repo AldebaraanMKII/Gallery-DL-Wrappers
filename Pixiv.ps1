@@ -365,14 +365,14 @@ function Download-Post {
                 $postTitle = $post.title
                 $postUrl = "https://www.pixiv.net/en/artworks/$($postId)"
 
-                Write-Host "Processing gallery: $galleryTitle" -ForegroundColor Blue
+                Write-Host "Processing post: $postTitle" -ForegroundColor Blue
 
                 #region Path and Filename Resolution
                 $directoryComponents = $DirectoryVariable.Split('/', [System.StringSplitOptions]::RemoveEmptyEntries)
                 $gdlDirectoryComponents = @()
                 foreach ($component in $directoryComponents) {
                     $tempComponent = $component
-                    $tempComponent = $tempComponent -replace '%user_name%', $gallery.user_name
+                    $tempComponent = $tempComponent -replace '%user_name%', $post.user_name
                     $tempComponent = $tempComponent -replace '%date_yyyy-MM-dd%', '{date:%Y-%m-%d}'
                     $dbColumns = "id", "title", "type", "user_name", "user_id", "date", "tags", "caption", "category", "page_count", "width", "height", "sanity_level", "illust_ai_type", "illust_book_style", "rating", "label"
                     foreach ($col in $dbColumns) {
@@ -384,7 +384,7 @@ function Download-Post {
                 $gdlDirectoryFormat = "[$($gdlDirectoryComponents -join ',')]"
 
                 $gdlFilenameFormat = $FilenameVariable
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%user_name%', $gallery.user_name
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%user_name%', $post.user_name
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%date_yyyy-MM-dd%', '{date:%Y-%m-%d}'
                 foreach ($col in $dbColumns) {
                     $gdlFilenameFormat = $gdlFilenameFormat -replace "%$col%", "{${col}}"
@@ -392,14 +392,14 @@ function Download-Post {
                 $gdlFilenameFormat = $gdlFilenameFormat.TrimStart('[').TrimEnd(']')
 
                 $psResolvedDirectory = $DirectoryVariable
-                $psResolvedDirectory = $psResolvedDirectory -replace '%user_name%', $gallery.user_name
+                $psResolvedDirectory = $psResolvedDirectory -replace '%user_name%', $post.user_name
                 
-                foreach ($prop in $gallery.PSObject.Properties) {
+                foreach ($prop in $post.PSObject.Properties) {
                     if ($prop.Name -eq 'date') {
                         $match = [regex]::Match($psResolvedDirectory, '%date_([^%]+)%')
                         if ($match.Success) {
                             $dateFormat = $match.Groups[1].Value
-                            $formattedDate = (Get-Date $gallery.date).ToString($dateFormat)
+                            $formattedDate = (Get-Date $post.date).ToString($dateFormat)
                             $psResolvedDirectory = $psResolvedDirectory -replace $match.Value, $formattedDate
                         }
                     } else {
@@ -422,25 +422,25 @@ function Download-Post {
                 $result = 'success'
 
                 if ($result -eq 'success') {
-                    Write-Host "Successfully downloaded gallery: $galleryTitle" -ForegroundColor Green
+                    Write-Host "Successfully downloaded post: $postTitle" -ForegroundColor Green
 
-                    New-ComicInfoXml -Gallery $gallery -DestinationPath $finalDownloadPath
+                    New-ComicInfoXml -Post $post -DestinationPath $finalDownloadPath
                     
                     $updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE id = $galleryId"
                     Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
-                    Write-Host "Successfully updated database for gallery: $galleryTitle" -ForegroundColor Green
+                    Write-Host "Successfully updated database for post: $postTitle" -ForegroundColor Green
                 }
                 elseif ($result -eq 'not_found') {
-                    Write-Host "Marking gallery as deleted due to 404 error: $galleryTitle" -ForegroundColor Yellow
+                    Write-Host "Marking post as deleted due to 404 error: $postTitle" -ForegroundColor Yellow
                     $updateQuery = "UPDATE Galleries SET deleted = 1 WHERE id = $galleryId"
                     Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
                 }
                 else {
-                    Write-Host "Skipping ComicInfo.xml creation and database update for $galleryTitle due to previous errors." -ForegroundColor Yellow
+                    Write-Host "Skipping ComicInfo.xml creation and database update for $postTitle due to previous errors." -ForegroundColor Yellow
                 }
             }
             catch {
-                Write-Host "Error: An error occurred while processing gallery '$($gallery.title)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+                Write-Host "Error: An error occurred while processing post '$($post.title)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
             }
         }
 		
@@ -448,14 +448,14 @@ function Download-Post {
 		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
     }
     catch {
-        Write-Host "Error: An unexpected error occurred in Download-Gallery (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host "Error: An unexpected error occurred in Download-Post (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
     }
 }
 ##########################################################################
-function Mark-Favorites {
+function Mark-FavoritePosts {
     <#
     .SYNOPSIS
-        Scans specified directories for galleries and marks them as favorites in the SQLite database.
+        Scans specified directories for posts and marks them as favorites in the SQLite database.
     #>
     try {
         Test-PSSQLiteModule
@@ -471,19 +471,19 @@ function Mark-Favorites {
                 foreach ($file in $infoFiles) {
                     try {
                         $jsonContent = Get-Content -Path $file.FullName | ConvertFrom-Json
-                        $galleryId = $jsonContent.id
+                        $postId = $jsonContent.id
 
-                        if ($galleryId) {
-                            $checkQuery = "SELECT 1 FROM Galleries WHERE id = $galleryId"
+                        if ($postId) {
+                            $checkQuery = "SELECT 1 FROM Galleries WHERE id = $postId"
                             $exists = Invoke-SqliteQuery -DataSource $DatabasePath -Query $checkQuery
 
                             if ($exists) {
-                                $updateQuery = "UPDATE Galleries SET favorite = 1 WHERE id = $galleryId"
+                                $updateQuery = "UPDATE Galleries SET favorite = 1 WHERE id = $postId"
                                 Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
-                                Write-Host "Gallery with ID $galleryId marked as favorite." -ForegroundColor Green
+                                Write-Host "Post with ID $postId marked as favorite." -ForegroundColor Green
                             }
                             else {
-                                Write-Host "Warning: Gallery with ID $galleryId found in favorite directory but not in database. Skipping." -ForegroundColor Yellow
+                                Write-Host "Warning: Post with ID $postId found in favorite directory but not in database. Skipping." -ForegroundColor Yellow
                             }
                         }
                         else {
@@ -498,7 +498,7 @@ function Mark-Favorites {
         }
     }
     catch {
-        Write-Host "Error: An unexpected error occurred in Mark-Favorites (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host "Error: An unexpected error occurred in Mark-FavoritePosts (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
     }
 }
 #endregion
@@ -507,11 +507,11 @@ function Mark-Favorites {
 #region Main Menu
 function Show-Menu {
     Clear-Host
-    Write-Host "================ Pixiv Gallery Manager ================" -ForegroundColor Blue
-    Write-Host "1. Fetch Gallery Metadata (Invoke-GalleryDL)" -ForegroundColor Blue
-    Write-Host "2. Import Gallery Info to DB (Import-GalleryInfo)" -ForegroundColor Blue
-    Write-Host "3. Download Galleries from DB (Download-Gallery)" -ForegroundColor Blue
-    Write-Host "4. Mark Favorites (Mark-Favorites)" -ForegroundColor Blue
+    Write-Host "================ Pixiv Post Manager ================" -ForegroundColor Blue
+    Write-Host "1. Fetch Post Metadata (Invoke-PostDL)" -ForegroundColor Blue
+    Write-Host "2. Import Post Info to DB (Import-PostInfo)" -ForegroundColor Blue
+    Write-Host "3. Download Posts from DB (Download-Post)" -ForegroundColor Blue
+    Write-Host "4. Mark Favorite Posts (Mark-FavoritePosts)" -ForegroundColor Blue
     Write-Host "Q. Quit" -ForegroundColor Blue
     Write-Host "============================================================" -ForegroundColor Blue
 }
@@ -521,19 +521,19 @@ while ($true) {
     $choice = Read-Host "Please select an option"
 
     switch ($choice) {
-        '1' { Invoke-GalleryDL }
-        '2' { Import-GalleryInfo }
+        '1' { Invoke-PostDL }
+        '2' { Import-PostInfo }
         '3' {
             $where = Read-Host "Enter WHERE clause for download (or press Enter for 'downloaded = 0')"
             if ([string]::IsNullOrWhiteSpace($where)) {
                 # $where = "downloaded = 0"
 				Write-Host "Empty WHERE clause!" -ForegroundColor Red
             } else {
-				Download-Gallery -WhereClause $where
+				Download-Post -WhereClause $where
 			}
             
         }
-        '4' { Mark-Favorites }
+        '4' { Mark-FavoritePosts }
         'q' { return }
     }
     Pause
