@@ -1,0 +1,181 @@
+Keywords for directory names:
+-----------------------------
+caption
+  Maxwell Gym for Daz Studio offers a fully equipped and customizable gym environment. Featuring a variety of movable props&#44; including gym lockers&#44; dumbbells&#44; barbells&#44; speed bags&#44; punching bags&#44; chairs&#44; and more&#44; you can arrange and replace everything to create the perfect workout scene. The gym also includes a small store stocked with snacks and beverages&#44; also fully movable. At the heart of the gym lies a large ring&#44; ideal for boxing or wrestling practice&#44; all set against a gritty urban backdrop.<br /><br />Key Features:<br />Movable Props: Gym lockers&#44; dumbbells&#44; barbells&#44; speed bags&#44; punching bags&#44; chairs&#44; and more.<br /><br />Customizable Environment: Rearrange and replace props to suit your scene.<br /><br />Included Store: Small store with movable snacks and beverages.<br /><br />Large Ring: Perfect for boxing and wrestling practice.<br /><br />Urban Backdrop: Adds a realistic and gritty touch to your scenes.<br /><br />*FIGURE AND CLOTHES NOT INCLUDED!<br />*BACKGROUND CHARACTERS AND ANIMALS NOT INCLUDED<br /><br />Find it on Renderhub!<br /><a href="https://www.renderhub.com/appeal-2-audacity/maxwell-gym-for-daz-studio" target='_blank' rel='noopener noreferrer'>https://www.renderhub.com/appeal-2-audacity/maxwell-gym-for-daz-studio</a>
+category
+  pixiv
+comment_access_control
+  0
+create_date
+  2025-03-13T09:28:35+09:00
+date
+  2025-03-13 00:28:35
+event_banners
+  None
+height
+  1000
+id
+  128155622
+illust_ai_type
+  1
+illust_book_style
+  0
+is_bookmarked
+  False
+is_muted
+  False
+num
+  0
+page_count
+  1
+rating
+  General
+request
+  None
+restrict
+  0
+sanity_level
+  2
+seasonal_effect_animation_urls
+  None
+series
+  None
+subcategory
+  work
+suffix
+
+tags[N]
+  0 thicc
+  1 bigboobs
+  2 bigtits
+  3 DAZStudio
+  4 bigbreasts
+  5 woman
+title
+  Maxwell Gym for DAZ Studio
+total_bookmarks
+  53
+total_comments
+  0
+total_view
+  2767
+type
+  illust
+user['account']
+  marksinister
+user['id']
+  67911672
+user['is_accept_request']
+  False
+user['is_followed']
+  False
+user['name']
+  MarkSinister
+user['profile_image_urls']['medium']
+  https://i.pximg.net/user-profile/img/2022/11/16/23/54/01/23613985_063f72f944fe812c4664b49b59fa29a1_170.png
+visible
+  True
+width
+  769
+x_restrict
+  0
+
+
+
+Keywords for filenames and --filter:
+------------------------------------
+caption
+  Maxwell Gym for Daz Studio offers a fully equipped and customizable gym environment. Featuring a variety of movable props&#44; including gym lockers&#44; dumbbells&#44; barbells&#44; speed bags&#44; punching bags&#44; chairs&#44; and more&#44; you can arrange and replace everything to create the perfect workout scene. The gym also includes a small store stocked with snacks and beverages&#44; also fully movable. At the heart of the gym lies a large ring&#44; ideal for boxing or wrestling practice&#44; all set against a gritty urban backdrop.<br /><br />Key Features:<br />Movable Props: Gym lockers&#44; dumbbells&#44; barbells&#44; speed bags&#44; punching bags&#44; chairs&#44; and more.<br /><br />Customizable Environment: Rearrange and replace props to suit your scene.<br /><br />Included Store: Small store with movable snacks and beverages.<br /><br />Large Ring: Perfect for boxing and wrestling practice.<br /><br />Urban Backdrop: Adds a realistic and gritty touch to your scenes.<br /><br />*FIGURE AND CLOTHES NOT INCLUDED!<br />*BACKGROUND CHARACTERS AND ANIMALS NOT INCLUDED<br /><br />Find it on Renderhub!<br /><a href="https://www.renderhub.com/appeal-2-audacity/maxwell-gym-for-daz-studio" target='_blank' rel='noopener noreferrer'>https://www.renderhub.com/appeal-2-audacity/maxwell-gym-for-daz-studio</a>
+category
+  pixiv
+comment_access_control
+  0
+create_date
+  2025-03-13T09:28:35+09:00
+date
+  2025-03-13 00:28:35
+date_url
+  2025-03-13 00:28:35
+event_banners
+  None
+extension
+  png
+filename
+  128155622_p0
+height
+  1000
+id
+  128155622
+illust_ai_type
+  1
+illust_book_style
+  0
+is_bookmarked
+  False
+is_muted
+  False
+num
+  0
+page_count
+  1
+rating
+  General
+request
+  None
+restrict
+  0
+sanity_level
+  2
+seasonal_effect_animation_urls
+  None
+series
+  None
+subcategory
+  work
+suffix
+
+tags[N]
+  0 thicc
+  1 bigboobs
+  2 bigtits
+  3 DAZStudio
+  4 bigbreasts
+  5 woman
+title
+  Maxwell Gym for DAZ Studio
+total_bookmarks
+  53
+total_comments
+  0
+total_view
+  2767
+type
+  illust
+url
+  https://i.pximg.net/img-original/img/2025/03/13/09/28/35/128155622_p0.png
+user['account']
+  marksinister
+user['id']
+  67911672
+user['is_accept_request']
+  False
+user['is_followed']
+  False
+user['name']
+  MarkSinister
+user['profile_image_urls']['medium']
+  https://i.pximg.net/user-profile/img/2022/11/16/23/54/01/23613985_063f72f944fe812c4664b49b59fa29a1_170.png
+visible
+  True
+width
+  769
+x_restrict
+  0
+  
+  
+  
+  
+  
+  
+  
+  
