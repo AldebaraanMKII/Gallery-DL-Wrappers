@@ -397,7 +397,7 @@ function Download-Gallery {
                 
                 foreach ($prop in $gallery.PSObject.Properties) {
                     if ($prop.Name -eq 'post_date') {
-                        $match = [regex]::Match($psResolvedDirectory, '%post_date_([^%]+)%')
+                        $match = [regex]::Match($psResolvedDirectory, '%post_date_([^%]+)%')
                         if ($match.Success) {
                             $dateFormat = $match.Groups[1].Value
                             $formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
