@@ -91,31 +91,6 @@ function Test-PSSQLiteModule {
     }
 }
 ##########################################################################
-function Move-Json-Files {
-    param (
-        [string]$SourceDirectory,
-        [string]$DestinationDirectory
-    )
-    Write-Host "Moving json files..." -ForegroundColor Blue
-    if (-not (Test-Path -Path $DestinationDirectory)) {
-        New-Item -Path $DestinationDirectory -ItemType Directory -Force | Out-Null
-    }
-    $infoFiles = Get-ChildItem -Path $SourceDirectory -Filter "*.json" -Recurse
-    if ($infoFiles) {
-        foreach ($file in $infoFiles) {
-            if(Test-Path -LiteralPath $file.FullName) {
-                try {
-                    $destination = Join-Path $DestinationDirectory $file.Name
-                    Move-Item -LiteralPath $file.FullName -Destination $destination -Force
-                } catch {
-                    Write-Host "Error moving file $($file.FullName): $_" -ForegroundColor Red
-                }
-            }
-        }
-    }
-    Remove-Item -Path $SourceDirectory -Recurse -Force
-}
-##########################################################################
 function Archive-Metadata-Files {
     param (
         [string]$MetadataDirectory,
@@ -210,10 +185,7 @@ function Add-Metadata-To-Database {
         }
     }
 }
-#endregion
-
 ##########################################################################
-#region Main Functions
 function Invoke-GalleryDL {
     <#
     .SYNOPSIS
@@ -257,8 +229,6 @@ function Invoke-GalleryDL {
             $ArchiveFilePath = $item[3]
             $MaxSkips = $item[4]
 
-            $galleryDownloadPath = Join-Path -Path $DownloadPath -ChildPath $Label
-
             $lastFetchDateQuery = "SELECT last_fetch_date FROM URL WHERE url = '$URL'"
             $lastFetchDate = (Invoke-SqliteQuery -DataSource $DatabasePath -Query $lastFetchDateQuery).last_fetch_date
 
@@ -269,8 +239,9 @@ function Invoke-GalleryDL {
                 $dateFilter = "$($date.Year), $($date.Month), $($date.Day), $($date.Hour), $($date.Minute), $($date.Second)"
             }
             
-            Write-Host "`nProcessing gallery: $Label" -ForegroundColor Blue
-            $command = "$GalleryDLPath -d `"$galleryDownloadPath`" --filter 'datetime($dateFilter) <= date or terminate()' --write-info-json --no-download `"$URL`""
+            # Write-Host "`nProcessing gallery: $Label" -ForegroundColor Blue
+            # $command = "$GalleryDLPath -d `"$DownloadPath`" -o directory='[""$MetadataDirName""]' --filter 'datetime($dateFilter) <= date or terminate()' --write-info-json --no-download -O filename='({artist!S})_({date:%Y-%m-%d})_{gallery_id}'.json `"$URL`""
+            $command = "$GalleryDLPath -d `"$DownloadPath`" -o directory='[""MetadataTemp""]' --filter 'datetime($dateFilter) <= date or terminate()' --write-info-json --no-download -P 'metadata@post' -O filename='({artist!S})_({date:%Y-%m-%d})_{gallery_id}'.json `"$URL`""
             Write-Host "Executing command: $command" -ForegroundColor Blue
             Invoke-Expression -Command $command *>&1
             $result = 'success'
@@ -300,29 +271,28 @@ function Import-GalleryInfo {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
         $CurrentDate = Get-Date -Format "yyyyMMdd_HHmmss"
 
-        foreach ($Directory in $DirectoryPaths) {
-            if (Test-Path -Path $Directory[0]) {
-                Write-Host "`nProcessing $($Directory[0])..." -ForegroundColor Blue
-                $DirectoryLabel = $Directory[1]
-
-                Move-Json-Files -SourceDirectory $Directory[0] -DestinationDirectory $MetadataDir
-                
-                $infoFiles = Get-ChildItem -Path $MetadataDir -Filter "*.json" -Recurse
+		$MetadataDir = Join-Path -Path "$DownloadPath" -ChildPath "MetadataTemp"
+		
+        if (Test-Path -Path $MetadataDir) {
+            Write-Host "`nProcessing $MetadataDir..." -ForegroundColor Blue
             
-                if ($infoFiles) {
-                    Archive-Metadata-Files -MetadataDirectory $MetadataDir -DirectoryLabel $DirectoryLabel -CurrentDate $CurrentDate
-                    Add-Metadata-To-Database -MetadataDirectory $MetadataDir -DatabasePath $DatabasePath -DirectoryLabel $DirectoryLabel
-                    
-                    if(Test-Path $MetadataDir) {
-                        Remove-Item -Path $MetadataDir -Recurse -Force
-                    }
-                } else {
-                    Write-Host "No .json files were found to process for $($Directory[0])." -ForegroundColor Yellow
+            $infoFiles = Get-ChildItem -Path $MetadataDir -Filter "*.json" -Recurse
+        
+            if ($infoFiles) {
+                $DirectoryLabel = Split-Path -Leaf $MetadataDir
+                Archive-Metadata-Files -MetadataDirectory $MetadataDir -DirectoryLabel $DirectoryLabel -CurrentDate $CurrentDate
+                Add-Metadata-To-Database -MetadataDirectory $MetadataDir -DatabasePath $DatabasePath -DirectoryLabel $DirectoryLabel
+                
+                if(Test-Path $MetadataDir) {
+                    Remove-Item -Path $MetadataDir -Recurse -Force
                 }
             } else {
-                Write-Host "Directory $($Directory[0]) doesn't exist. Skipping..." -ForegroundColor Yellow
+                Write-Host "No .json files were found to process in $MetadataDir." -ForegroundColor Yellow
             }
+        } else {
+            Write-Host "Directory $MetadataDir doesn't exist. Skipping..." -ForegroundColor Yellow
         }
+
 		$stopwatch_main.Stop()
 		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
     }
