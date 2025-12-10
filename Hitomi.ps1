@@ -91,12 +91,12 @@ function Test-PSSQLiteModule {
     }
 }
 ##########################################################################
-function Move-And-Rename-Json-Files {
+function Move-Json-Files {
     param (
         [string]$SourceDirectory,
         [string]$DestinationDirectory
     )
-    Write-Host "Moving and renaming json files..." -ForegroundColor Blue
+    Write-Host "Moving json files..." -ForegroundColor Blue
     if (-not (Test-Path -Path $DestinationDirectory)) {
         New-Item -Path $DestinationDirectory -ItemType Directory -Force | Out-Null
     }
@@ -105,14 +105,7 @@ function Move-And-Rename-Json-Files {
         foreach ($file in $infoFiles) {
             if(Test-Path -LiteralPath $file.FullName) {
                 try {
-                    $newName = "$($file.Directory.Name).json"
-                    $extension = [System.IO.Path]::GetExtension($newName)
-                    $basename  = [System.IO.Path]::GetFileNameWithoutExtension($newName)
-                    if ($basename.Length -gt 150) {
-                        $basename = $basename.Substring(0,150)
-                    }
-                    $newName = $basename + $extension
-                    $destination = Join-Path $DestinationDirectory $newName
+                    $destination = Join-Path $DestinationDirectory $file.Name
                     Move-Item -LiteralPath $file.FullName -Destination $destination -Force
                 } catch {
                     Write-Host "Error moving file $($file.FullName): $_" -ForegroundColor Red
@@ -311,7 +304,7 @@ function Import-GalleryInfo {
                 Write-Host "`nProcessing $($Directory[0])..." -ForegroundColor Blue
                 $DirectoryLabel = $Directory[1]
 
-                Move-And-Rename-Json-Files -SourceDirectory $Directory[0] -DestinationDirectory $MetadataDir
+                Move-Json-Files -SourceDirectory $Directory[0] -DestinationDirectory $MetadataDir
                 
                 $infoFiles = Get-ChildItem -Path $MetadataDir -Filter "*.json" -Recurse
             
@@ -525,7 +518,7 @@ while ($true) {
         '1' { Invoke-GalleryDL }
         '2' { Import-GalleryInfo }
         '3' {
-            $where = Read-Host "Enter WHERE clause for download (or press Enter for 'downloaded = 0')"
+            $where = Read-Host "Enter WHERE clause for download"
             if ([string]::IsNullOrWhiteSpace($where)) {
                 # $where = "downloaded = 0"
 				Write-Host "Empty WHERE clause!" -ForegroundColor Red

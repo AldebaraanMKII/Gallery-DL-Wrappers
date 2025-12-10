@@ -1,4 +1,4 @@
-#
+<#
 .SYNOPSIS
     A consolidated script for managing post downloads from Pixiv.
 
@@ -91,12 +91,12 @@ function Test-PSSQLiteModule {
     }
 }
 ##########################################################################
-function Move-And-Rename-Json-Files {
+function Move-Json-Files {
     param (
         [string]$SourceDirectory,
         [string]$DestinationDirectory
     )
-    Write-Host "Moving and renaming json files..." -ForegroundColor Blue
+    Write-Host "Moving json files..." -ForegroundColor Blue
     if (-not (Test-Path -Path $DestinationDirectory)) {
         New-Item -ItemType Directory -Path $DestinationDirectory -Force | Out-Null
     }
@@ -105,14 +105,7 @@ function Move-And-Rename-Json-Files {
         foreach ($file in $infoFiles) {
             if(Test-Path -LiteralPath $file.FullName) {
                 try {
-                    $newName = "$($file.Directory.Name).json"
-                    $extension = [System.IO.Path]::GetExtension($newName)
-                    $basename  = [System.IO.Path]::GetFileNameWithoutExtension($newName)
-                    if ($basename.Length -gt 150) {
-                        $basename = $basename.Substring(0,150)
-                    }
-                    $newName = $basename + $extension
-                    $destination = Join-Path $DestinationDirectory $newName
+                    $destination = Join-Path $DestinationDirectory $file.Name
                     Move-Item -LiteralPath $file.FullName -Destination $destination -Force
                 } catch {
                     Write-Host "Error moving file $($file.FullName): $_" -ForegroundColor Red
@@ -277,9 +270,8 @@ function Invoke-PostDL {
                 $date = [datetime]::ParseExact($lastFetchDate, "yyyy-MM-dd HH:mm:ss", $null)
                 $dateFilter = "$($date.Year), $($date.Month), $($date.Day), $($date.Hour), $($date.Minute), $($date.Second)"
             }
-            
             Write-Host "`nProcessing post: $Label" -ForegroundColor Blue
-            $command = "$GalleryDLPath -d `"$postDownloadPath`" --filter 'date > datetime($dateFilter)' --write-info-json --no-download `"$URL`""
+		$command = "$GalleryDLPath -d `"$postDownloadPath`" --filter 'date > datetime($dateFilter)' --write-info-json --no-download -P 'metadata@post' -O filename='({user[name]})_({date:%Y-%m-%d})_{id}'.json `"$URL`""
             Write-Host "Executing command: $command" -ForegroundColor Blue
             Invoke-Expression -Command $command *>&1
             $result = 'success'
@@ -313,7 +305,7 @@ function Import-PostInfo {
                 Write-Host "`nProcessing $($Directory[0])..." -ForegroundColor Blue
                 $DirectoryLabel = $Directory[1]
 
-                Move-And-Rename-Json-Files -SourceDirectory $Directory[0] -DestinationDirectory $MetadataDir
+                Move-Json-Files -SourceDirectory $Directory[0] -DestinationDirectory $MetadataDir
                 
                 $infoFiles = Get-ChildItem -Path $MetadataDir -Filter "*.json" -Recurse
             
@@ -526,7 +518,6 @@ while ($true) {
         '3' {
             $where = Read-Host "Enter WHERE clause for download (or press Enter for 'downloaded = 0')"
             if ([string]::IsNullOrWhiteSpace($where)) {
-                # $where = "downloaded = 0"
 				Write-Host "Empty WHERE clause!" -ForegroundColor Red
             } else {
 				Download-Post -WhereClause $where
