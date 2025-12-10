@@ -373,7 +373,12 @@ function Download-Post {
                     $tempComponent = $tempComponent.TrimStart('[').TrimEnd(']')
                     $gdlDirectoryComponents += "`"$tempComponent`""
                 }
-                $gdlDirectoryFormat = "[$($gdlDirectoryComponents -join ',')]"
+                
+                $finalGdlDirectoryFormat = "[$($gdlDirectoryComponents -join ',')]"
+                if ($TachiyomiCompatibility) {
+                    $chapterGdlDirectoryComponents = $gdlDirectoryComponents + '"Chapter"'
+                    $finalGdlDirectoryFormat = "[$($chapterGdlDirectoryComponents -join ',')]"
+                }
 
                 $gdlFilenameFormat = $FilenameVariable
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%user_name%', $post.user_name
@@ -406,25 +411,47 @@ function Download-Post {
                 $regex = "[$([regex]::Escape($allInvalidChars))]"
                 $sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
                 
-                $finalDownloadPath = Join-Path -Path $DownloadPath -ChildPath $sanitizedDirectoryName
+                $galleryMainFolder = Join-Path -Path $DownloadPath -ChildPath $sanitizedDirectoryName
+                $galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
                 #endregion
 
-                Write-Host "Executing command: ($GalleryDLPath -d `"$DownloadPath`" -o directory=`"$gdlDirectoryFormat`" -f `"$gdlFilenameFormat`" --write-info-json `"$galleryUrl`")" -ForegroundColor Cyan
-                & $GalleryDLPath -d "$DownloadPath" -o directory="$gdlDirectoryFormat" -f "$gdlFilenameFormat" --write-info-json $galleryUrl
+                Write-Host "Executing command: ($GalleryDLPath -d `"$DownloadPath`" -o directory=`"$finalGdlDirectoryFormat`" -f `"$gdlFilenameFormat`" --write-info-json `"$postUrl`")" -ForegroundColor Cyan
+                & $GalleryDLPath -d "$DownloadPath" -o directory="$finalGdlDirectoryFormat" -f "$gdlFilenameFormat" --write-info-json $postUrl
                 $result = 'success'
 
                 if ($result -eq 'success') {
                     Write-Host "Successfully downloaded post: $postTitle" -ForegroundColor Green
 
-                    New-ComicInfoXml -Post $post -DestinationPath $finalDownloadPath
+                    if ($TachiyomiCompatibility) {
+                        $detailsJsonPath = Join-Path -Path $galleryMainFolder -ChildPath "details.json"
+                        $detailsJsonContent = @{
+                            title = $post.title
+                            author = $post.user_name
+                            description = $post.caption
+                            genre = $post.tags -split ', '
+                            status = 2
+                            "_status values" = @("0 = Unknown", "1 = Ongoing", "2 = Completed", "3 = Licensed")
+                        } | ConvertTo-Json -Depth 3
+                        Set-Content -Path $detailsJsonPath -Value $detailsJsonContent -Encoding UTF8
+
+                        $firstImage = Get-ChildItem -Path $galleryChapterFolder -File | Select-Object -First 1
+                        if ($firstImage) {
+                            $coverPath = Join-Path -Path $galleryMainFolder -ChildPath "cover$($firstImage.Extension)"
+                            Copy-Item -Path $firstImage.FullName -Destination $coverPath -Force
+                        }
+
+                        New-ComicInfoXml -Post $post -DestinationPath $galleryChapterFolder
+                    } else {
+                        New-ComicInfoXml -Post $post -DestinationPath $galleryMainFolder
+                    }
                     
-                    $updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE id = $galleryId"
+                    $updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE id = $postId"
                     Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
                     Write-Host "Successfully updated database for post: $postTitle" -ForegroundColor Green
                 }
                 elseif ($result -eq 'not_found') {
                     Write-Host "Marking post as deleted due to 404 error: $postTitle" -ForegroundColor Yellow
-                    $updateQuery = "UPDATE Galleries SET deleted = 1 WHERE id = $galleryId"
+                    $updateQuery = "UPDATE Galleries SET deleted = 1 WHERE id = $postId"
                     Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
                 }
                 else {

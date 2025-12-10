@@ -176,6 +176,7 @@ function Add-Metadata-To-Database {
             $fixed_parody = $jsonContent.parody -replace "'", "''"
             $fixed_characters = $jsonContent.characters -replace "'", "''"
             $FixedDirectoryLabel = $DirectoryLabel -replace "'", "''"
+			
             $insertData = @{
                 gallery_id = $jsonContent.gallery_id
                 title = $fixed_Title
@@ -373,7 +374,12 @@ function Download-Gallery {
                     $tempComponent = $tempComponent.TrimStart('[').TrimEnd(']')
                     $gdlDirectoryComponents += "`"$tempComponent`""
                 }
-                $gdlDirectoryFormat = "[$($gdlDirectoryComponents -join ',')]"
+                
+                $finalGdlDirectoryFormat = "[$($gdlDirectoryComponents -join ',')]"
+                if ($TachiyomiCompatibility) {
+                    $chapterGdlDirectoryComponents = $gdlDirectoryComponents + '"Chapter"'
+                    $finalGdlDirectoryFormat = "[$($chapterGdlDirectoryComponents -join ',')]"
+                }
 
                 $gdlFilenameFormat = $FilenameVariable
                 $groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($gallery.group_name)) { $gallery.group_name } else { $gallery.artist }
@@ -408,17 +414,40 @@ function Download-Gallery {
                 $regex = "[$([regex]::Escape($allInvalidChars))]"
                 $sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
                 
-                $finalDownloadPath = Join-Path -Path $DownloadPath -ChildPath $sanitizedDirectoryName
+                $galleryMainFolder = Join-Path -Path $DownloadPath -ChildPath $sanitizedDirectoryName
+                $galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
+
                 #endregion
 
-                Write-Host "Executing command: ($GalleryDLPath -d `"$DownloadPath`" -o directory=`"$gdlDirectoryFormat`" -f `"$gdlFilenameFormat`" --write-info-json `"$galleryUrl`")" -ForegroundColor Cyan
-                & $GalleryDLPath -d "$DownloadPath" -o directory="$gdlDirectoryFormat" -f "$gdlFilenameFormat" --write-info-json $galleryUrl
+                Write-Host "Executing command: ($GalleryDLPath -d `"$DownloadPath`" -o directory=`"$finalGdlDirectoryFormat`" -f `"$gdlFilenameFormat`" --write-info-json `"$galleryUrl`")" -ForegroundColor Cyan
+                & $GalleryDLPath -d "$DownloadPath" -o directory="$finalGdlDirectoryFormat" -f "$gdlFilenameFormat" --write-info-json $galleryUrl
                 $result = 'success'
 
                 if ($result -eq 'success') {
                     Write-Host "Successfully downloaded gallery: $galleryTitle" -ForegroundColor Green
 
-                    New-ComicInfoXml -Gallery $gallery -DestinationPath $finalDownloadPath
+                    if ($TachiyomiCompatibility) {
+                        $detailsJsonPath = Join-Path -Path $galleryMainFolder -ChildPath "details.json"
+                        $detailsJsonContent = @{
+                            title = $gallery.title
+                            author = $gallery.artist
+                            description = "Type: $($gallery.type)`nPages: $($gallery.count)`nLanguage: $($gallery.language)"
+                            genre = $gallery.tags -split ', '
+                            status = 2
+                            "_status values" = @("0 = Unknown", "1 = Ongoing", "2 = Completed", "3 = Licensed")
+                        } | ConvertTo-Json -Depth 3
+                        Set-Content -Path $detailsJsonPath -Value $detailsJsonContent -Encoding UTF8
+
+                        $firstImage = Get-ChildItem -Path $galleryChapterFolder -File | Select-Object -First 1
+                        if ($firstImage) {
+                            $coverPath = Join-Path -Path $galleryMainFolder -ChildPath "cover$($firstImage.Extension)"
+                            Copy-Item -Path $firstImage.FullName -Destination $coverPath -Force
+                        }
+
+                        New-ComicInfoXml -Gallery $gallery -DestinationPath $galleryChapterFolder
+                    } else {
+                        New-ComicInfoXml -Gallery $gallery -DestinationPath $galleryMainFolder
+                    }
                     
                     $updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE gallery_id = $galleryId"
                     Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
