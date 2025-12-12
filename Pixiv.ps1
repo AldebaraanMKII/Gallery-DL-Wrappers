@@ -98,11 +98,11 @@ function Archive-Metadata-Files {
         [string]$CurrentDate
     )
     $archiveName = "Pixiv_Metadata_($($DirectoryLabel))_$($CurrentDate).7z"
-    $archivePath = Join-Path $PSScriptRoot "Metadata Archives"
-    if (-not (Test-Path -Path $archivePath)) {
-        New-Item -Path $archivePath -ItemType Directory -Force | Out-Null
+
+    if (-not (Test-Path -Path $MetadataArchiveFolder)) {
+        New-Item -Path $MetadataArchiveFolder -ItemType Directory -Force | Out-Null
     }
-    $archivePathName = Join-Path $archivePath $archiveName
+    $archivePathName = Join-Path $MetadataArchiveFolder $archiveName
     if ((Get-ChildItem -Path $MetadataDirectory -ErrorAction SilentlyContinue).Count -gt 0) {
         if (Get-Command 7z -ErrorAction SilentlyContinue) {
             Write-Host "Archiving metadata files to $archiveName..." -ForegroundColor Blue
@@ -242,7 +242,7 @@ function Invoke-PostDL {
             }
 			
             Write-Host "`nProcessing post: $Label" -ForegroundColor Blue
-            $command = "$GalleryDLPath -d `"$DownloadPath`" -o directory='[""MetadataTemp""]' --filter 'date > datetime($dateFilter)' --write-info-json --no-download -P 'metadata@post' -O filename='({user[name]})_({date:%Y-%m-%d})_{id}'.json `"$URL`""
+            $command = "$GalleryDLPath -d `"$DownloadPath`" -o directory='[""MetadataTemp""]' --filter 'date > datetime($dateFilter)' --write-info-json --no-download -P 'metadata@post' -O filename='({id}) {title}.json' `"$URL`""
             Write-Host "Executing command: $command" -ForegroundColor Blue
             Invoke-Expression -Command $command *>&1
             $result = 'success'
@@ -281,7 +281,9 @@ function Import-PostInfo {
         
             if ($infoFiles) {
                 $DirectoryLabel = Split-Path -Leaf $MetadataDir
-                Archive-Metadata-Files -MetadataDirectory $MetadataDir -DirectoryLabel $DirectoryLabel -CurrentDate $CurrentDate
+				if ($MetadataArchive) {
+					Archive-Metadata-Files -MetadataDirectory $MetadataDir -DirectoryLabel $DirectoryLabel -CurrentDate $CurrentDate
+				}
                 Add-Metadata-To-Database -MetadataDirectory $MetadataDir -DatabasePath $DatabasePath -DirectoryLabel $DirectoryLabel
                 
                 if(Test-Path $MetadataDir) {
@@ -386,8 +388,8 @@ function Download-Post {
                 $galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
                 #endregion
 
-                Write-Host "Executing command: ($GalleryDLPath -d `"$DownloadPath`" -o directory=`"$finalGdlDirectoryFormat`" -f `"$gdlFilenameFormat`" --write-info-json `"$postUrl`")" -ForegroundColor Cyan
-                & $GalleryDLPath -d "$DownloadPath" -o directory="$finalGdlDirectoryFormat" -f "$gdlFilenameFormat" --write-info-json $postUrl
+                Write-Host "Executing command: ($GalleryDLPath -d `"$DownloadPath`" -o directory=`"$finalGdlDirectoryFormat`" -f `"$gdlFilenameFormat`" --write-info-json -P 'metadata@post' -O filename='({id}) {title}.json' `"$postUrl`")" -ForegroundColor Cyan
+                & $GalleryDLPath -d "$DownloadPath" -o directory="$finalGdlDirectoryFormat" -f "$gdlFilenameFormat" --write-info-json -P 'metadata@post' -O filename='({id}) {title}.json' $postUrl
                 $result = 'success'
 
                 if ($result -eq 'success') {
@@ -456,7 +458,7 @@ function Mark-FavoritePosts {
         else {
             foreach ($favDir in $FavoriteDirectories) {
                 Write-Host "Scanning favorite directory: $favDir" -ForegroundColor Blue
-                $infoFiles = Get-ChildItem -Path $favDir -Filter "info.json" -Recurse
+                $infoFiles = Get-ChildItem -Path $favDir -Filter "*.json" -Recurse | Where-Object { $_.Name -ne "details.json" }
 
                 foreach ($file in $infoFiles) {
                     try {

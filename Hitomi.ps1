@@ -98,11 +98,11 @@ function Archive-Metadata-Files {
         [string]$CurrentDate
     )
     $archiveName = "Hitomi_Metadata_($($DirectoryLabel))_$($CurrentDate).7z"
-    $archivePath = Join-Path $PSScriptRoot "Metadata Archives"
-    if (-not (Test-Path -Path $archivePath)) {
-        New-Item -Path $archivePath -ItemType Directory -Force | Out-Null
+	
+    if (-not (Test-Path -Path $MetadataArchiveFolder)) {
+        New-Item -Path $MetadataArchiveFolder -ItemType Directory -Force | Out-Null
     }
-    $archivePathName = Join-Path $archivePath $archiveName
+    $archivePathName = Join-Path $MetadataArchiveFolder $archiveName
     if ((Get-ChildItem -Path $MetadataDirectory -ErrorAction SilentlyContinue).Count -gt 0) {
         if (Get-Command 7z -ErrorAction SilentlyContinue) {
             Write-Host "Archiving metadata files to $archiveName..." -ForegroundColor Blue
@@ -241,7 +241,7 @@ function Invoke-GalleryDL {
             
             # Write-Host "`nProcessing gallery: $Label" -ForegroundColor Blue
             # $command = "$GalleryDLPath -d `"$DownloadPath`" -o directory='[""$MetadataDirName""]' --filter 'datetime($dateFilter) <= date or terminate()' --write-info-json --no-download -O filename='({artist!S})_({date:%Y-%m-%d})_{gallery_id}'.json `"$URL`""
-            $command = "$GalleryDLPath -d `"$DownloadPath`" -o directory='[""MetadataTemp""]' --filter 'datetime($dateFilter) <= date or terminate()' --write-info-json --no-download -P 'metadata@post' -O filename='({artist!S})_({date:%Y-%m-%d})_{gallery_id}'.json `"$URL`""
+            $command = "$GalleryDLPath -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --filter 'datetime($dateFilter) <= date or terminate()' --write-info-json --no-download -P 'metadata@post' -O filename='({gallery_id}) {title}.json' `"$URL`""
             Write-Host "Executing command: $command" -ForegroundColor Blue
             Invoke-Expression -Command $command *>&1
             $result = 'success'
@@ -271,26 +271,48 @@ function Import-GalleryInfo {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
         $CurrentDate = Get-Date -Format "yyyyMMdd_HHmmss"
 
-		$MetadataDir = Join-Path -Path "$DownloadPath" -ChildPath "MetadataTemp"
+		$MetadataBaseDir = Join-Path -Path "$DownloadPath" -ChildPath "MetadataTemp"
 		
-        if (Test-Path -Path $MetadataDir) {
-            Write-Host "`nProcessing $MetadataDir..." -ForegroundColor Blue
-            
-            $infoFiles = Get-ChildItem -Path $MetadataDir -Filter "*.json" -Recurse
-        
-            if ($infoFiles) {
-                $DirectoryLabel = Split-Path -Leaf $MetadataDir
-                Archive-Metadata-Files -MetadataDirectory $MetadataDir -DirectoryLabel $DirectoryLabel -CurrentDate $CurrentDate
-                Add-Metadata-To-Database -MetadataDirectory $MetadataDir -DatabasePath $DatabasePath -DirectoryLabel $DirectoryLabel
+        if (Test-Path -Path $MetadataBaseDir) {
+            $labelDirs = Get-ChildItem -Path $MetadataBaseDir -Directory
+
+            if ($labelDirs) {
+                foreach ($labelDir in $labelDirs) {
+                    $MetadataDir = $labelDir.FullName
+                    $DirectoryLabel = $labelDir.Name
+                    Write-Host "`nProcessing metadata in directory: $MetadataDir (Label: $DirectoryLabel)..." -ForegroundColor Blue
+                    
+                    $infoFiles = Get-ChildItem -Path $MetadataDir -Filter "*.json" -Recurse
                 
-                if(Test-Path $MetadataDir) {
-                    Remove-Item -Path $MetadataDir -Recurse -Force
+                    if ($infoFiles) {
+						if ($MetadataArchive) {
+							Archive-Metadata-Files -MetadataDirectory $MetadataDir -DirectoryLabel $DirectoryLabel -CurrentDate $CurrentDate
+						}
+                        Add-Metadata-To-Database -MetadataDirectory $MetadataDir -DatabasePath $DatabasePath -DirectoryLabel $DirectoryLabel
+                        
+                        # if(Test-Path $MetadataDir) {
+                            # Remove-Item -Path $MetadataDir -Recurse -Force
+                            # Write-Host "Removed processed directory: $MetadataDir" -ForegroundColor Green
+                        # }
+                    } else {
+                        Write-Host "No .json files were found to process in $MetadataDir." -ForegroundColor Yellow
+                        # if(Test-Path $MetadataDir) {
+                            # Remove-Item -Path $MetadataDir -Recurse -Force
+                            # Write-Host "Removed empty directory: $MetadataDir" -ForegroundColor Green
+                        # }
+                    }
                 }
+				
+                # if(Test-Path $MetadataBaseDir) {
+                Remove-Item -Path $MetadataBaseDir -Recurse -Force
+                    # Write-Host "Removed processed directory: $MetadataDir" -ForegroundColor Green
+                # }
             } else {
-                Write-Host "No .json files were found to process in $MetadataDir." -ForegroundColor Yellow
+                Remove-Item -Path $MetadataBaseDir -Recurse -Force
+                Write-Host "No label-specific subdirectories found in $MetadataBaseDir. Skipping metadata import." -ForegroundColor Yellow
             }
         } else {
-            Write-Host "Directory $MetadataDir doesn't exist. Skipping..." -ForegroundColor Yellow
+            Write-Host "Base metadata directory $MetadataBaseDir doesn't exist. Skipping..." -ForegroundColor Yellow
         }
 
 		$stopwatch_main.Stop()
@@ -320,7 +342,7 @@ function Download-Gallery {
 
         $query = "SELECT * FROM Galleries WHERE $WhereClause"
         $galleries = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
-
+##########################################################################
         foreach ($gallery in $galleries) {
             try {
                 $galleryId = $gallery.gallery_id
@@ -388,11 +410,11 @@ function Download-Gallery {
                 $galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
 
                 #endregion
-
-                Write-Host "Executing command: ($GalleryDLPath -d `"$DownloadPath`" -o directory=`"$finalGdlDirectoryFormat`" -f `"$gdlFilenameFormat`" --write-info-json `"$galleryUrl`")" -ForegroundColor Cyan
-                & $GalleryDLPath -d "$DownloadPath" -o directory="$finalGdlDirectoryFormat" -f "$gdlFilenameFormat" --write-info-json $galleryUrl
+##########################################################################
+                Write-Host "Executing command: ($GalleryDLPath -d `"$DownloadPath`" -o directory=`"$finalGdlDirectoryFormat`" -f `"$gdlFilenameFormat`" --write-info-json -P 'metadata@post' -O filename='({gallery_id}) {title}.json' `"$galleryUrl`")" -ForegroundColor Cyan
+                & $GalleryDLPath -d "$DownloadPath" -o directory="$finalGdlDirectoryFormat" -f "$gdlFilenameFormat" --write-info-json -P 'metadata@post' -O filename='({gallery_id}) {title}.json' $galleryUrl
                 $result = 'success'
-
+##########################################################################
                 if ($result -eq 'success') {
                     Write-Host "Successfully downloaded gallery: $galleryTitle" -ForegroundColor Green
 
@@ -408,7 +430,8 @@ function Download-Gallery {
                         } | ConvertTo-Json -Depth 3
                         Set-Content -Path $detailsJsonPath -Value $detailsJsonContent -Encoding UTF8
 
-                        $firstImage = Get-ChildItem -Path $galleryChapterFolder -File | Select-Object -First 1
+                        # Get the first image file in the folder
+						$firstImage = Get-ChildItem -Path $galleryChapterFolder -Recurse -File -Include *.jpg, *.jpeg, *.png, *.gif, *.webp, *.avif, *.jxl | Select-Object -First 1
                         if ($firstImage) {
                             $coverPath = Join-Path -Path $galleryMainFolder -ChildPath "cover$($firstImage.Extension)"
                             Copy-Item -Path $firstImage.FullName -Destination $coverPath -Force
@@ -418,7 +441,7 @@ function Download-Gallery {
                     } else {
                         New-ComicInfoXml -Gallery $gallery -DestinationPath $galleryMainFolder
                     }
-                    
+##########################################################################
                     $updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE gallery_id = $galleryId"
                     Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
                     Write-Host "Successfully updated database for gallery: $galleryTitle" -ForegroundColor Green
@@ -436,7 +459,7 @@ function Download-Gallery {
                 Write-Host "Error: An error occurred while processing gallery '$($gallery.title)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
             }
         }
-		
+##########################################################################
 		$stopwatch_main.Stop()
 		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
     }
@@ -459,7 +482,7 @@ function Mark-Favorites {
         else {
             foreach ($favDir in $FavoriteDirectories) {
                 Write-Host "Scanning favorite directory: $favDir" -ForegroundColor Blue
-                $infoFiles = Get-ChildItem -Path $favDir -Filter "info.json" -Recurse
+                $infoFiles = Get-ChildItem -Path $favDir -Filter "*.json" -Recurse | Where-Object { $_.Name -ne "details.json" }
 
                 foreach ($file in $infoFiles) {
                     try {
@@ -480,7 +503,7 @@ function Mark-Favorites {
                             }
                         }
                         else {
-                            Write-Host "Warning: info.json file in '$($file.DirectoryName)' does not contain a gallery_id. Skipping." -ForegroundColor Yellow
+                            Write-Host "Warning: .json file in '$($file.DirectoryName)' does not contain a gallery_id. Skipping." -ForegroundColor Yellow
                         }
                     }
                     catch {
