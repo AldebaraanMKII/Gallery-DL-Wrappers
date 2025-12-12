@@ -36,12 +36,12 @@ function New-ComicInfoXml {
         $root = $xml.ComicInfo
         $root.AppendChild($xml.CreateElement("Title")).InnerText = $Post.title
         $root.AppendChild($xml.CreateElement("Series")).InnerText = $Post.title
-        $root.AppendChild($xml.CreateElement("Summary")).InnerText = "Type: $($Post.type)`nPages: $($Post.page_count)`nArtist: $($Post.user_name)`nUser ID: $($Post.user_id)`nWidth: $($Post.width)`nHeight: $($Post.height)`nSanity Level: $($Post.sanity_level)`nAI Type: $($Post.illust_ai_type)`nBook Style: $($Post.illust_book_style)`nRating: $($Post.rating)`nCaption: $($Post.caption)"
+        $root.AppendChild($xml.CreateElement("Summary")).InnerText = "Type: $($Post.type)`nPages: $($Post.page_count)`nArtist: $($Post.user_name)`nUser ID: $($Post.user_id)`nSanity Level: $($Post.sanity_level)`nAI Type: $($Post.illust_ai_type)`nBook Style: $($Post.illust_book_style)`nRating: $($Post.rating)`nCaption: $($Post.caption)"
         $root.AppendChild($xml.CreateElement("Writer")).InnerText = $Post.user_name
         $root.AppendChild($xml.CreateElement("Penciller")).InnerText = $Post.user_name
         $root.AppendChild($xml.CreateElement("Translator")).InnerText = "N/A" # Pixiv does not have a direct language field
         $root.AppendChild($xml.CreateElement("Genre")).InnerText = $Post.tags
-        $root.AppendChild($xml.CreateElement("Web")).InnerText = "https://www.pixiv.net/en/artworks/$($Post.id)"
+        $root.AppendChild($xml.CreateElement("Web")).InnerText = "https://www.pixiv.net/en/artworks/$($Post.post_id)"
         
         $tyNamespace = "http://www.w3.org/2001/XMLSchema"
         $publishingStatus = $xml.CreateElement("ty", "PublishingStatusTachiyomi", $tyNamespace)
@@ -137,7 +137,7 @@ function Add-Metadata-To-Database {
                 Write-Host "Error: Could not read or parse JSON file: $($file.FullName)" -ForegroundColor Red
                 continue
             }
-            $checkQuery = "SELECT 1 FROM Galleries WHERE id = $($jsonContent.id)"
+            $checkQuery = "SELECT 1 FROM Posts WHERE post_id = $($jsonContent.id)"
             $exists = Invoke-SqliteQuery -DataSource $DatabasePath -Query $checkQuery
             if ($exists) {
                 Write-Host "Post with ID $($jsonContent.id) already exists in the database. Skipping." -ForegroundColor Yellow
@@ -149,24 +149,25 @@ function Add-Metadata-To-Database {
             $fixed_caption = $jsonContent.caption -replace "'", "''"
             $FixedDirectoryLabel = $DirectoryLabel -replace "'", "''"
             $insertData = @{
-                id = $jsonContent.id
+                post_id = $jsonContent.id
                 title = $fixed_Title
                 type = $jsonContent.type
                 user_name = $fixed_user_name
                 user_id = $jsonContent.user.id
                 date = $jsonContent.date
-                tags = $fixed_tags
-                caption = $fixed_caption
-                category = $jsonContent.category
-                page_count = [int]$jsonContent.page_count
-                width = [int]$jsonContent.width
-                height = [int]$jsonContent.height
-                sanity_level = [int]$jsonContent.sanity_level
-                illust_ai_type = [int]$jsonContent.illust_ai_type
-                illust_book_style = [int]$jsonContent.illust_book_style
-                rating = $jsonContent.rating
-                label = $FixedDirectoryLabel
             }
+            if ($AddTagsToDatabase) {
+                $insertData.Add('tags', $fixed_tags)
+            }
+            if ($AddCaptionToDatabase) {
+                $insertData.Add('caption', $fixed_caption)
+            }
+            $insertData.Add('page_count', [int]$jsonContent.page_count)
+            $insertData.Add('sanity_level', [int]$jsonContent.sanity_level)
+            $insertData.Add('illust_ai_type', [int]$jsonContent.illust_ai_type)
+            $insertData.Add('illust_book_style', [int]$jsonContent.illust_book_style)
+            $insertData.Add('rating', $jsonContent.rating)
+
             $columns = $insertData.Keys -join ', '
             $values = ($insertData.GetEnumerator() | ForEach-Object {
                 if ($_.Value -is [int] -or $_.Value -is [double] -or $_.Value -is [decimal]) {
@@ -175,7 +176,7 @@ function Add-Metadata-To-Database {
                     "'$($_.Value)'"
                 }
             }) -join ', '
-            $insertQuery = "INSERT INTO Galleries ($columns) VALUES ($values)"
+            $insertQuery = "INSERT INTO Posts ($columns) VALUES ($values)"
             Invoke-SqliteQuery -DataSource $DatabasePath -Query $insertQuery
             Write-Host "Successfully inserted post with ID $($jsonContent.id) into the database." -ForegroundColor Green
         }
@@ -195,11 +196,11 @@ function Invoke-PostDL {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 
         if (-not (Test-Path -Path $DatabasePath)) {
-            $createUrlTableQuery = "CREATE TABLE IF NOT EXISTS URL (url TEXT PRIMARY KEY, last_fetch_date TEXT);"
+            $createUrlTableQuery = "CREATE TABLE IF NOT EXISTS Usernames (user_id INTEGER PRIMARY KEY, username TEXT NOT NULL, last_fetch_date TEXT);"
             Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
 
-            $createTableQuery = "CREATE TABLE IF NOT EXISTS Galleries (
-                id INTEGER PRIMARY KEY,
+            $createTableQuery = "CREATE TABLE IF NOT EXISTS Posts (
+                post_id INTEGER PRIMARY KEY,
                 title TEXT,
                 type TEXT,
                 user_name TEXT,
@@ -207,15 +208,11 @@ function Invoke-PostDL {
                 date TEXT,
                 tags TEXT,
                 caption TEXT,
-                category TEXT,
                 page_count INTEGER,
-                width INTEGER,
-                height INTEGER,
                 sanity_level INTEGER,
                 illust_ai_type INTEGER,
                 illust_book_style INTEGER,
                 rating TEXT,
-                label TEXT,
                 downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
                 favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
                 deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
@@ -228,10 +225,13 @@ function Invoke-PostDL {
             $Label = $item[0]
             $URL = $item[1]
             $DownloadPath = $item[2]
-            $ArchiveFilePath = $item[3]
-            $MaxSkips = $item[4]
 
-            $lastFetchDateQuery = "SELECT last_fetch_date FROM URL WHERE url = '$URL'"
+            # Extract username and user_id from the URL or Label
+            $username = $Label # Using Label as username
+            $match = [regex]::Match($URL, 'pixiv\.net\/en\/users\/(\d+)')
+            $user_id = if ($match.Success) { [int]$match.Groups[1].Value } else { $null }
+
+            $lastFetchDateQuery = "SELECT last_fetch_date FROM Usernames WHERE user_id = $user_id"
             $lastFetchDate = (Invoke-SqliteQuery -DataSource $DatabasePath -Query $lastFetchDateQuery).last_fetch_date
 
             if (-not $lastFetchDate) {
@@ -241,18 +241,17 @@ function Invoke-PostDL {
                 $dateFilter = "$($date.Year), $($date.Month), $($date.Day), $($date.Hour), $($date.Minute), $($date.Second)"
             }
 			
+			$currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
+			
             Write-Host "`nProcessing post: $Label" -ForegroundColor Blue
-            $command = "$GalleryDLPath -d `"$DownloadPath`" -o directory='[""MetadataTemp""]' --filter 'date > datetime($dateFilter)' --write-info-json --no-download -P 'metadata@post' -O filename='({id}) {title}.json' `"$URL`""
+            $command = "$GalleryDLPath -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""{user['name']}""]' --filter 'date > datetime($dateFilter)' --write-info-json --no-download -P 'metadata@post' -O filename='[{user['name']}] ({id}) {title}.json' `"$URL`""  
             Write-Host "Executing command: $command" -ForegroundColor Blue
             Invoke-Expression -Command $command *>&1
             $result = 'success'
-
             if ($result -eq 'success') {
-                $currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
-                $updateQuery = "INSERT OR REPLACE INTO URL (url, last_fetch_date) VALUES ('$URL', '$currentDate');"
+                
+                $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, last_fetch_date) VALUES ($user_id, '$username', '$currentDate');"
                 Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
-				$stopwatch_main.Stop()
-				Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
             }
         }
     }
@@ -321,12 +320,12 @@ function Download-Post {
             $WhereClause = Read-Host "Enter WHERE clause for download"
         }
 
-        $query = "SELECT * FROM Galleries WHERE $WhereClause"
+        $query = "SELECT * FROM Posts WHERE $WhereClause"
         $posts = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
 
         foreach ($post in $posts) {
             try {
-                $postId = $post.id
+                $postId = $post.post_id
                 $postTitle = $post.title
                 $postUrl = "https://www.pixiv.net/en/artworks/$($postId)"
 
@@ -339,7 +338,7 @@ function Download-Post {
                     $tempComponent = $component
                     $tempComponent = $tempComponent -replace '%user_name%', $post.user_name
                     $tempComponent = $tempComponent -replace '%date_yyyy-MM-dd%', '{date:%Y-%m-%d}'
-                    $dbColumns = "id", "title", "type", "user_name", "user_id", "date", "tags", "caption", "category", "page_count", "width", "height", "sanity_level", "illust_ai_type", "illust_book_style", "rating", "label"
+                    $dbColumns = "post_id", "title", "type", "user_name", "user_id", "date", "tags", "caption", "page_count", "sanity_level", "illust_ai_type", "illust_book_style", "rating"
                     foreach ($col in $dbColumns) {
                         $tempComponent = $tempComponent -replace "%$col%", "{${col}}"
                     }
@@ -388,8 +387,8 @@ function Download-Post {
                 $galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
                 #endregion
 
-                Write-Host "Executing command: ($GalleryDLPath -d `"$DownloadPath`" -o directory=`"$finalGdlDirectoryFormat`" -f `"$gdlFilenameFormat`" --write-info-json -P 'metadata@post' -O filename='({id}) {title}.json' `"$postUrl`")" -ForegroundColor Cyan
-                & $GalleryDLPath -d "$DownloadPath" -o directory="$finalGdlDirectoryFormat" -f "$gdlFilenameFormat" --write-info-json -P 'metadata@post' -O filename='({id}) {title}.json' $postUrl
+                Write-Host "Executing command: ($GalleryDLPath -d `"$DownloadPath`" -o directory=`"$finalGdlDirectoryFormat`" -f `"$gdlFilenameFormat`" --write-info-json -P 'metadata@post' -O filename='[{user['name']}] ({id}) {title}.json' `"$postUrl`")" -ForegroundColor Cyan
+                & $GalleryDLPath -d "$DownloadPath" -o directory="$finalGdlDirectoryFormat" -f "$gdlFilenameFormat" --write-info-json -P 'metadata@post' -O filename='[{user['name']}] ({id}) {title}.json' $postUrl
                 $result = 'success'
 
                 if ($result -eq 'success') {
@@ -418,13 +417,13 @@ function Download-Post {
                         New-ComicInfoXml -Post $post -DestinationPath $galleryMainFolder
                     }
                     
-                    $updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE id = $postId"
+                    $updateQuery = "UPDATE Posts SET downloaded = 1 WHERE post_id = $postId"
                     Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
                     Write-Host "Successfully updated database for post: $postTitle" -ForegroundColor Green
                 }
                 elseif ($result -eq 'not_found') {
                     Write-Host "Marking post as deleted due to 404 error: $postTitle" -ForegroundColor Yellow
-                    $updateQuery = "UPDATE Galleries SET deleted = 1 WHERE id = $postId"
+                    $updateQuery = "UPDATE Posts SET deleted = 1 WHERE post_id = $postId"
                     Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
                 }
                 else {
@@ -466,11 +465,11 @@ function Mark-FavoritePosts {
                         $postId = $jsonContent.id
 
                         if ($postId) {
-                            $checkQuery = "SELECT 1 FROM Galleries WHERE id = $postId"
+                            $checkQuery = "SELECT 1 FROM Posts WHERE post_id = $postId"
                             $exists = Invoke-SqliteQuery -DataSource $DatabasePath -Query $checkQuery
 
                             if ($exists) {
-                                $updateQuery = "UPDATE Galleries SET favorite = 1 WHERE id = $postId"
+                                $updateQuery = "UPDATE Posts SET favorite = 1 WHERE post_id = $postId"
                                 Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
                                 Write-Host "Post with ID $postId marked as favorite." -ForegroundColor Green
                             }

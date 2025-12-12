@@ -226,8 +226,6 @@ function Invoke-GalleryDL {
             $Label = $item[0]
             $URL = $item[1]
             $DownloadPath = $item[2]
-            $ArchiveFilePath = $item[3]
-            $MaxSkips = $item[4]
 
             $lastFetchDateQuery = "SELECT last_fetch_date FROM URL WHERE url = '$URL'"
             $lastFetchDate = (Invoke-SqliteQuery -DataSource $DatabasePath -Query $lastFetchDateQuery).last_fetch_date
@@ -241,7 +239,7 @@ function Invoke-GalleryDL {
             
             # Write-Host "`nProcessing gallery: $Label" -ForegroundColor Blue
             # $command = "$GalleryDLPath -d `"$DownloadPath`" -o directory='[""$MetadataDirName""]' --filter 'datetime($dateFilter) <= date or terminate()' --write-info-json --no-download -O filename='({artist!S})_({date:%Y-%m-%d})_{gallery_id}'.json `"$URL`""
-            $command = "$GalleryDLPath -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --filter 'datetime($dateFilter) <= date or terminate()' --write-info-json --no-download -P 'metadata@post' -O filename='({gallery_id}) {title}.json' `"$URL`""
+            $command = "$GalleryDLPath -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""{artist!S or group!S}""]' --filter 'datetime($dateFilter) <= date or terminate()' --write-info-json --no-download -P 'metadata@post' -O filename='({gallery_id}) {title}.json' `"$URL`""
             Write-Host "Executing command: $command" -ForegroundColor Blue
             Invoke-Expression -Command $command *>&1
             $result = 'success'
@@ -424,7 +422,14 @@ function Download-Gallery {
                             title = $gallery.title
                             author = $gallery.artist
                             description = "Type: $($gallery.type)`nPages: $($gallery.count)`nLanguage: $($gallery.language)"
-                            genre = $gallery.tags -split ', '
+                            genre = @(
+                                ($gallery.tags -split ', ' | Where-Object { $_ -ne '' })
+                                if (-not [string]::IsNullOrWhiteSpace($gallery.group_name)) { $gallery.group_name }
+                                if (-not [string]::IsNullOrWhiteSpace($gallery.parody)) { $gallery.parody }
+                                if (-not [string]::IsNullOrWhiteSpace($gallery.characters)) { $gallery.characters }
+                                if (-not [string]::IsNullOrWhiteSpace($gallery.type)) { $gallery.type }
+                                if (-not [string]::IsNullOrWhiteSpace($gallery.language)) { $gallery.language }
+                            ) | Where-Object { $_ -ne '' }
                             status = 2
                             "_status values" = @("0 = Unknown", "1 = Ongoing", "2 = Completed", "3 = Licensed")
                         } | ConvertTo-Json -Depth 3
