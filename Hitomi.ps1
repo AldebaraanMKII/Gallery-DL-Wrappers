@@ -36,7 +36,17 @@ function New-ComicInfoXml {
         $root = $xml.ComicInfo
         $root.AppendChild($xml.CreateElement("Title")).InnerText = "Chapter"
         $root.AppendChild($xml.CreateElement("Series")).InnerText = $Gallery.title
-        $root.AppendChild($xml.CreateElement("Summary")).InnerText = "Type: $($Gallery.type)`nPages: $($Gallery.count)`nLanguage: $($Gallery.language)"
+        $summaryLines = @()
+        if (-not [string]::IsNullOrWhiteSpace($Gallery.parody)) {
+            $summaryLines += "Parody: $($Gallery.parody)"
+        }
+        if (-not [string]::IsNullOrWhiteSpace($Gallery.characters)) {
+            $summaryLines += "Characters: $($Gallery.characters)"
+        }
+        $summaryLines += "Type: $($Gallery.type)"
+        $summaryLines += "Pages: $($Gallery.count)"
+        $summaryLines += "Language: $($Gallery.language)"
+        $root.AppendChild($xml.CreateElement("Summary")).InnerText = $summaryLines -join "`n"
         $root.AppendChild($xml.CreateElement("Writer")).InnerText = $Gallery.artist
         $root.AppendChild($xml.CreateElement("Penciller")).InnerText = $Gallery.artist
         $root.AppendChild($xml.CreateElement("Translator")).InnerText = $Gallery.language
@@ -62,6 +72,57 @@ function New-ComicInfoXml {
     }
     catch {
         Write-Host "Error: An error occurred in New-ComicInfoXml for gallery '$($Gallery.title)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
+##########################################################################
+function New-DetailsJson {
+    param(
+        [Parameter(Mandatory=$true)]
+        [psobject]$Gallery,
+        [Parameter(Mandatory=$true)]
+        [string]$GalleryMainFolder,
+        [Parameter(Mandatory=$true)]
+        [string]$GalleryChapterFolder # Needed for cover image logic
+    )
+
+    try {
+        $detailsJsonPath = Join-Path -Path $GalleryMainFolder -ChildPath "details.json"
+        
+        $descriptionLines = @()
+        if (-not [string]::IsNullOrWhiteSpace($Gallery.parody)) {
+            $descriptionLines += "Parody: $($Gallery.parody)"
+        }
+        if (-not [string]::IsNullOrWhiteSpace($Gallery.characters)) {
+            $descriptionLines += "Characters: $($Gallery.characters)"
+        }
+        $descriptionLines += "Type: $($Gallery.type)"
+        $descriptionLines += "Pages: $($Gallery.count)"
+        $descriptionLines += "Language: $($Gallery.language)"
+        $description = $descriptionLines -join "`n"
+
+        $genreArray = @(
+            ($Gallery.tags -split ', ' | Where-Object { $_ -ne '' })
+            if (-not [string]::IsNullOrWhiteSpace($Gallery.group_name)) { $Gallery.group_name }
+            if (-not [string]::IsNullOrWhiteSpace($Gallery.parody)) { $Gallery.parody }
+            if (-not [string]::IsNullOrWhiteSpace($Gallery.characters)) { $Gallery.characters }
+            if (-not [string]::IsNullOrWhiteSpace($Gallery.type)) { $Gallery.type }
+            if (-not [string]::IsNullOrWhiteSpace($Gallery.language)) { $Gallery.language }
+        ) | Where-Object { $_ -ne '' } # Filter out empty strings
+        
+        $detailsJsonContent = @{
+            title = $Gallery.title
+            author = $Gallery.artist
+            description = $description
+            genre = $genreArray
+            status = 2
+            "_status values" = @("0 = Unknown", "1 = Ongoing", "2 = Completed", "3 = Licensed")
+        } | ConvertTo-Json -Depth 3
+        [System.IO.File]::WriteAllText($detailsJsonPath, $detailsJsonContent, [System.Text.Encoding]::UTF8)
+
+        Write-Host "Successfully created details.json for gallery: $($Gallery.title)" -ForegroundColor Green
+    }
+    catch {
+        Write-Host "Error: An error occurred in New-DetailsJson for gallery '$($Gallery.title)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
     }
 }
 ##########################################################################
@@ -225,7 +286,7 @@ function Invoke-GalleryDL {
         foreach ($item in $UrlList) {
             $Label = $item[0]
             $URL = $item[1]
-            $DownloadPath = $item[2]
+            # Use the global $DownloadPath from (config) Hitomi.ps1
 
             $lastFetchDateQuery = "SELECT last_fetch_date FROM URL WHERE url = '$URL'"
             $lastFetchDate = (Invoke-SqliteQuery -DataSource $DatabasePath -Query $lastFetchDateQuery).last_fetch_date
@@ -270,7 +331,7 @@ function Import-GalleryInfo {
         $CurrentDate = Get-Date -Format "yyyyMMdd_HHmmss"
 
 		$MetadataBaseDir = Join-Path -Path "$DownloadPath" -ChildPath "MetadataTemp"
-		
+##########################################################################
         if (Test-Path -Path $MetadataBaseDir) {
             $labelDirs = Get-ChildItem -Path $MetadataBaseDir -Directory
 
@@ -281,34 +342,26 @@ function Import-GalleryInfo {
                     Write-Host "`nProcessing metadata in directory: $MetadataDir (Label: $DirectoryLabel)..." -ForegroundColor Blue
                     
                     $infoFiles = Get-ChildItem -Path $MetadataDir -Filter "*.json" -Recurse
-                
+##########################################################################
                     if ($infoFiles) {
 						if ($MetadataArchive) {
 							Archive-Metadata-Files -MetadataDirectory $MetadataDir -DirectoryLabel $DirectoryLabel -CurrentDate $CurrentDate
 						}
                         Add-Metadata-To-Database -MetadataDirectory $MetadataDir -DatabasePath $DatabasePath -DirectoryLabel $DirectoryLabel
-                        
-                        # if(Test-Path $MetadataDir) {
-                            # Remove-Item -Path $MetadataDir -Recurse -Force
-                            # Write-Host "Removed processed directory: $MetadataDir" -ForegroundColor Green
-                        # }
                     } else {
                         Write-Host "No .json files were found to process in $MetadataDir." -ForegroundColor Yellow
-                        # if(Test-Path $MetadataDir) {
-                            # Remove-Item -Path $MetadataDir -Recurse -Force
-                            # Write-Host "Removed empty directory: $MetadataDir" -ForegroundColor Green
-                        # }
                     }
+##########################################################################
                 }
-				
-                # if(Test-Path $MetadataBaseDir) {
-                Remove-Item -Path $MetadataBaseDir -Recurse -Force
+                if ($MetadataDeletion) {
+					Remove-Item -Path $MetadataBaseDir -Recurse -Force
                     # Write-Host "Removed processed directory: $MetadataDir" -ForegroundColor Green
-                # }
+                }
             } else {
                 Remove-Item -Path $MetadataBaseDir -Recurse -Force
                 Write-Host "No label-specific subdirectories found in $MetadataBaseDir. Skipping metadata import." -ForegroundColor Yellow
             }
+##########################################################################
         } else {
             Write-Host "Base metadata directory $MetadataBaseDir doesn't exist. Skipping..." -ForegroundColor Yellow
         }
@@ -361,7 +414,7 @@ function Download-Gallery {
                     foreach ($col in $dbColumns) {
                         $tempComponent = $tempComponent -replace "%$col%", "{${col}}"
                     }
-                    $tempComponent = $tempComponent.TrimStart('[').TrimEnd(']')
+                    # $tempComponent = $tempComponent.TrimStart('[').TrimEnd(']')
                     $gdlDirectoryComponents += "`"$tempComponent`""
                 }
                 
@@ -378,7 +431,7 @@ function Download-Gallery {
                 foreach ($col in $dbColumns) {
                     $gdlFilenameFormat = $gdlFilenameFormat -replace "%$col%", "{${col}}"
                 }
-                $gdlFilenameFormat = $gdlFilenameFormat.TrimStart('[').TrimEnd(']')
+                # $gdlFilenameFormat = $gdlFilenameFormat.TrimStart('[').TrimEnd(']')
 
                 $psResolvedDirectory = $DirectoryVariable
                 $groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($gallery.group_name)) { $gallery.group_name } else { $gallery.artist }
@@ -417,34 +470,21 @@ function Download-Gallery {
                     Write-Host "Successfully downloaded gallery: $galleryTitle" -ForegroundColor Green
 
                     if ($TachiyomiCompatibility) {
-                        $detailsJsonPath = Join-Path -Path $galleryMainFolder -ChildPath "details.json"
-                        $detailsJsonContent = @{
-                            title = $gallery.title
-                            author = $gallery.artist
-                            description = "Type: $($gallery.type)`nPages: $($gallery.count)`nLanguage: $($gallery.language)"
-                            genre = @(
-                                ($gallery.tags -split ', ' | Where-Object { $_ -ne '' })
-                                if (-not [string]::IsNullOrWhiteSpace($gallery.group_name)) { $gallery.group_name }
-                                if (-not [string]::IsNullOrWhiteSpace($gallery.parody)) { $gallery.parody }
-                                if (-not [string]::IsNullOrWhiteSpace($gallery.characters)) { $gallery.characters }
-                                if (-not [string]::IsNullOrWhiteSpace($gallery.type)) { $gallery.type }
-                                if (-not [string]::IsNullOrWhiteSpace($gallery.language)) { $gallery.language }
-                            ) | Where-Object { $_ -ne '' }
-                            status = 2
-                            "_status values" = @("0 = Unknown", "1 = Ongoing", "2 = Completed", "3 = Licensed")
-                        } | ConvertTo-Json -Depth 3
-                        Set-Content -Path $detailsJsonPath -Value $detailsJsonContent -Encoding UTF8
-
-                        # Get the first image file in the folder
-						$firstImage = Get-ChildItem -Path $galleryChapterFolder -Recurse -File -Include *.jpg, *.jpeg, *.png, *.gif, *.webp, *.avif, *.jxl | Select-Object -First 1
-                        if ($firstImage) {
-                            $coverPath = Join-Path -Path $galleryMainFolder -ChildPath "cover$($firstImage.Extension)"
-                            Copy-Item -Path $firstImage.FullName -Destination $coverPath -Force
-                        }
-
+                        New-DetailsJson -Gallery $gallery -GalleryMainFolder $galleryMainFolder -GalleryChapterFolder $galleryChapterFolder
                         New-ComicInfoXml -Gallery $gallery -DestinationPath $galleryChapterFolder
-                    } else {
-                        New-ComicInfoXml -Gallery $gallery -DestinationPath $galleryMainFolder
+						
+						# Get the first image file in the folder and set it as cover
+						$firstImage = Get-ChildItem -LiteralPath  $GalleryChapterFolder -Recurse -File |
+							Where-Object { $_.Extension -match '\.(jpg|jpeg|png|gif|webp|avif|jxl)$' } |
+							Select-Object -First 1
+						if ($firstImage) {
+							$coverPath = Join-Path -Path $GalleryMainFolder -ChildPath "cover$($firstImage.Extension)"
+							Copy-Item -LiteralPath $firstImage.FullName -Destination $coverPath -Force
+							$CoverName = "cover$($firstImage.Extension)"
+							Write-Host "Created $CoverName." -ForegroundColor Green
+						} else {
+							Write-Host "Found no image in $GalleryChapterFolder to create a cover with" -ForegroundColor Yellow
+						}
                     }
 ##########################################################################
                     $updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE gallery_id = $galleryId"

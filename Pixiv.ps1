@@ -65,6 +65,35 @@ function New-ComicInfoXml {
     }
 }
 ##########################################################################
+function New-DetailsJson {
+    param(
+        [Parameter(Mandatory=$true)]
+        [psobject]$Post,
+        [Parameter(Mandatory=$true)]
+        [string]$GalleryMainFolder,
+        [Parameter(Mandatory=$true)]
+        [string]$GalleryChapterFolder # Needed for cover image logic
+    )
+
+    try {
+        $detailsJsonPath = Join-Path -Path $GalleryMainFolder -ChildPath "details.json"
+        $detailsJsonContent = @{
+            title = $Post.title
+            author = $Post.user_name
+            description = $Post.caption
+            genre = $Post.tags -split ', '
+            status = 2
+            "_status values" = @("0 = Unknown", "1 = Ongoing", "2 = Completed", "3 = Licensed")
+        } | ConvertTo-Json -Depth 3
+        [System.IO.File]::WriteAllText($detailsJsonPath, $detailsJsonContent, [System.Text.Encoding]::UTF8)
+
+        Write-Host "Successfully created details.json for post: $($Post.title)" -ForegroundColor Green
+    }
+    catch {
+        Write-Host "Error: An error occurred in New-DetailsJson for post '$($Post.title)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
+##########################################################################
 function Test-PSSQLiteModule {
     <#
     .SYNOPSIS
@@ -224,7 +253,7 @@ function Invoke-PostDL {
         foreach ($item in $UrlList) {
             $Label = $item[0]
             $URL = $item[1]
-            $DownloadPath = $item[2]
+            # Use the global $DownloadPath from (config) Pixiv.ps1
 
             # Extract username and user_id from the URL or Label
             $username = $Label # Using Label as username
@@ -271,26 +300,39 @@ function Import-PostInfo {
         $CurrentDate = Get-Date -Format "yyyyMMdd_HHmmss"
 			
 			
-		$MetadataDir = Join-Path -Path "$DownloadPath" -ChildPath "MetadataTemp"
+		$MetadataBaseDir = Join-Path -Path "$DownloadPath" -ChildPath "MetadataTemp"
+##########################################################################
+        if (Test-Path -Path $MetadataBaseDir) {
+            $labelDirs = Get-ChildItem -Path $MetadataBaseDir -Directory
 
-        if (Test-Path -Path $MetadataDir) {
-            Write-Host "`nProcessing $MetadataDir..." -ForegroundColor Blue
-            
-            $infoFiles = Get-ChildItem -Path $MetadataDir -Filter "*.json" -Recurse
-        
-            if ($infoFiles) {
-                $DirectoryLabel = Split-Path -Leaf $MetadataDir
-				if ($MetadataArchive) {
-					Archive-Metadata-Files -MetadataDirectory $MetadataDir -DirectoryLabel $DirectoryLabel -CurrentDate $CurrentDate
+            if ($labelDirs) {
+                foreach ($labelDir in $labelDirs) {
+                    $MetadataDir = $labelDir.FullName
+                    $DirectoryLabel = $labelDir.Name
+					Write-Host "`nProcessing $MetadataDir..." -ForegroundColor Blue
+					
+					$infoFiles = Get-ChildItem -Path $MetadataDir -Filter "*.json" -Recurse
+				
+					if ($infoFiles) {
+						$DirectoryLabel = Split-Path -Leaf $MetadataDir
+						if ($MetadataArchive) {
+							Archive-Metadata-Files -MetadataDirectory $MetadataDir -DirectoryLabel $DirectoryLabel -CurrentDate $CurrentDate
+						}
+						Add-Metadata-To-Database -MetadataDirectory $MetadataDir -DatabasePath $DatabasePath -DirectoryLabel $DirectoryLabel
+						
+					} else {
+						Write-Host "No .json files were found to process in $MetadataDir." -ForegroundColor Yellow
+					}
+##########################################################################
 				}
-                Add-Metadata-To-Database -MetadataDirectory $MetadataDir -DatabasePath $DatabasePath -DirectoryLabel $DirectoryLabel
-                
-                if(Test-Path $MetadataDir) {
-                    Remove-Item -Path $MetadataDir -Recurse -Force
-                }
-            } else {
-                Write-Host "No .json files were found to process in $MetadataDir." -ForegroundColor Yellow
+				if ($MetadataDeletion) {
+					Remove-Item -Path $MetadataBaseDir -Recurse -Force
+				}
+			} else {
+                Remove-Item -Path $MetadataBaseDir -Recurse -Force
+                Write-Host "No subdirectories found in $MetadataBaseDir. Skipping metadata import." -ForegroundColor Yellow
             }
+##########################################################################
         } else {
             Write-Host "Directory $MetadataDir doesn't exist. Skipping..." -ForegroundColor Yellow
         }
@@ -322,7 +364,7 @@ function Download-Post {
 
         $query = "SELECT * FROM Posts WHERE $WhereClause"
         $posts = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
-
+##########################################################################
         foreach ($post in $posts) {
             try {
                 $postId = $post.post_id
@@ -330,7 +372,7 @@ function Download-Post {
                 $postUrl = "https://www.pixiv.net/en/artworks/$($postId)"
 
                 Write-Host "Processing post: $postTitle" -ForegroundColor Blue
-
+##########################################################################
                 #region Path and Filename Resolution
                 $directoryComponents = $DirectoryVariable.Split('/', [System.StringSplitOptions]::RemoveEmptyEntries)
                 $gdlDirectoryComponents = @()
@@ -362,7 +404,7 @@ function Download-Post {
 
                 $psResolvedDirectory = $DirectoryVariable
                 $psResolvedDirectory = $psResolvedDirectory -replace '%user_name%', $post.user_name
-                
+##########################################################################
                 foreach ($prop in $post.PSObject.Properties) {
                     if ($prop.Name -eq 'date') {
                         $match = [regex]::Match($psResolvedDirectory, '%date_([^%]+)%')
@@ -386,37 +428,32 @@ function Download-Post {
                 $galleryMainFolder = Join-Path -Path $DownloadPath -ChildPath $sanitizedDirectoryName
                 $galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
                 #endregion
-
+##########################################################################
                 Write-Host "Executing command: ($GalleryDLPath -d `"$DownloadPath`" -o directory=`"$finalGdlDirectoryFormat`" -f `"$gdlFilenameFormat`" --write-info-json -P 'metadata@post' -O filename='[{user['name']}] ({id}) {title}.json' `"$postUrl`")" -ForegroundColor Cyan
                 & $GalleryDLPath -d "$DownloadPath" -o directory="$finalGdlDirectoryFormat" -f "$gdlFilenameFormat" --write-info-json -P 'metadata@post' -O filename='[{user['name']}] ({id}) {title}.json' $postUrl
                 $result = 'success'
-
+##########################################################################
                 if ($result -eq 'success') {
                     Write-Host "Successfully downloaded post: $postTitle" -ForegroundColor Green
 
                     if ($TachiyomiCompatibility) {
-                        $detailsJsonPath = Join-Path -Path $galleryMainFolder -ChildPath "details.json"
-                        $detailsJsonContent = @{
-                            title = $post.title
-                            author = $post.user_name
-                            description = $post.caption
-                            genre = $post.tags -split ', '
-                            status = 2
-                            "_status values" = @("0 = Unknown", "1 = Ongoing", "2 = Completed", "3 = Licensed")
-                        } | ConvertTo-Json -Depth 3
-                        Set-Content -Path $detailsJsonPath -Value $detailsJsonContent -Encoding UTF8
-
-                        $firstImage = Get-ChildItem -Path $galleryChapterFolder -File | Select-Object -First 1
-                        if ($firstImage) {
-                            $coverPath = Join-Path -Path $galleryMainFolder -ChildPath "cover$($firstImage.Extension)"
-                            Copy-Item -Path $firstImage.FullName -Destination $coverPath -Force
-                        }
-
+                        New-DetailsJson -Post $post -GalleryMainFolder $galleryMainFolder -GalleryChapterFolder $galleryChapterFolder
                         New-ComicInfoXml -Post $post -DestinationPath $galleryChapterFolder
-                    } else {
-                        New-ComicInfoXml -Post $post -DestinationPath $galleryMainFolder
+						
+						# Get the first image file in the folder and set it as cover
+						$firstImage = Get-ChildItem -LiteralPath  $GalleryChapterFolder -Recurse -File |
+							Where-Object { $_.Extension -match '\.(jpg|jpeg|png|gif|webp|avif|jxl)$' } |
+							Select-Object -First 1
+						if ($firstImage) {
+							$coverPath = Join-Path -Path $GalleryMainFolder -ChildPath "cover$($firstImage.Extension)"
+							Copy-Item -LiteralPath $firstImage.FullName -Destination $coverPath -Force
+							$CoverName = "cover$($firstImage.Extension)"
+							Write-Host "Created $CoverName." -ForegroundColor Green
+						} else {
+							Write-Host "Found no image in $GalleryChapterFolder to create a cover with" -ForegroundColor Yellow
+						}
                     }
-                    
+##########################################################################
                     $updateQuery = "UPDATE Posts SET downloaded = 1 WHERE post_id = $postId"
                     Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
                     Write-Host "Successfully updated database for post: $postTitle" -ForegroundColor Green
@@ -434,7 +471,7 @@ function Download-Post {
                 Write-Host "Error: An error occurred while processing post '$($post.title)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
             }
         }
-		
+##########################################################################
 		$stopwatch_main.Stop()
 		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
     }
