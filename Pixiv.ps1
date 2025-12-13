@@ -492,17 +492,69 @@ function Mark-FavoritePosts {
         Write-Host "Error: An unexpected error occurred in Mark-FavoritePosts (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
     }
 }
+##########################################################################
+function Search-Database {
+    <#
+    .SYNOPSIS
+        Allows users to search the SQLite database using custom SQL queries.
+    #>
+    try {
+        Test-PSSQLiteModule
+		
+		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
+
+        $whereClause = Read-Host "Enter WHERE clause to search the database (e.g., user_name = 'some_artist' AND page_count > 10)"
+        if ([string]::IsNullOrWhiteSpace($whereClause)) {
+            Write-Host "Empty WHERE clause. Aborting search." -ForegroundColor Yellow
+            return
+        }
+
+        $query = "SELECT * FROM Posts WHERE $whereClause"
+        Write-Host "Executing query: $query" -ForegroundColor Blue
+        $results = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
+
+        if ($results) {
+            Write-Host "`n--- Search Results ---" -ForegroundColor Green
+            $results | Format-Table -AutoSize
+
+            # Example of more detailed display for post-like results
+            if ($results[0] -is [psobject] -and $results[0].PSObject.Properties.Name -contains "post_id") {
+                Write-Host "`n--- Detailed Post Results ---" -ForegroundColor Green
+                foreach ($post in $results) {
+                    Write-Host "Post ID: $($post.post_id)"
+                    Write-Host "Title: $($post.title)"
+                    Write-Host "Artist: $($post.user_name) (ID: $($post.user_id))"
+                    Write-Host "Type: $($post.type)"
+                    Write-Host "Post Date: $($post.date)"
+                    Write-Host "Page Count: $($post.page_count)"
+                    Write-Host "AI Type: $($post.illust_ai_type)"
+                    Write-Host "Rating: $($post.rating)"
+                    Write-Host "--------------------------------"
+                }
+            }
+        } else {
+            Write-Host "No results found for the query." -ForegroundColor Yellow
+        }
+
+		$stopwatch_main.Stop()
+		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+    }
+    catch {
+        Write-Host "Error: An unexpected error occurred in Search-Database (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
 #endregion
 ##########################################################################
 
 #region Main Menu
 function Show-Menu {
-    Clear-Host
-    Write-Host "================ Pixiv Post Manager ================" -ForegroundColor Blue
+    # Clear-Host
+    Write-Host "`n============== Gallery-DL Pixiv Post Manager ==============" -ForegroundColor Blue
     Write-Host "1. Fetch Post Metadata (Invoke-PostDL)" -ForegroundColor Blue
     Write-Host "2. Import Post Info to DB (Import-PostInfo)" -ForegroundColor Blue
     Write-Host "3. Download Posts from DB (Download-Post)" -ForegroundColor Blue
-    Write-Host "4. Mark Favorite Posts (Mark-FavoritePosts)" -ForegroundColor Blue
+    Write-Host "4. Search Database by SQL Query" -ForegroundColor Blue
+    Write-Host "5. Mark Favorite Posts (Mark-FavoritePosts)" -ForegroundColor Blue
     Write-Host "Q. Quit" -ForegroundColor Blue
     Write-Host "============================================================" -ForegroundColor Blue
 }
@@ -523,9 +575,11 @@ while ($true) {
 			}
             
         }
-        '4' { Mark-FavoritePosts }
+        '4' { Search-Database }
+        '5' { Mark-FavoritePosts }
         'q' { return }
     }
+	[console]::beep()
     Pause
 }
 #endregion

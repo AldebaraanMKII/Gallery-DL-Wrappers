@@ -522,17 +522,69 @@ function Mark-Favorites {
         Write-Host "Error: An unexpected error occurred in Mark-Favorites (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
     }
 }
+##########################################################################
+function Search-Database {
+    <#
+    .SYNOPSIS
+        Allows users to search the SQLite database using custom SQL queries.
+    #>
+    try {
+        Test-PSSQLiteModule
+		
+		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
+
+        $whereClause = Read-Host "Enter WHERE clause to search the database (e.g., language = 'english' AND count > 50)"
+        if ([string]::IsNullOrWhiteSpace($whereClause)) {
+            Write-Host "Empty WHERE clause. Aborting search." -ForegroundColor Yellow
+            return
+        }
+
+        $query = "SELECT * FROM Galleries WHERE $whereClause"
+        Write-Host "Executing query: $query" -ForegroundColor Blue
+        $results = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
+
+        if ($results) {
+            Write-Host "`n--- Found $($results.Count) results ---" -ForegroundColor Green
+            # $results | Format-Table -AutoSize
+
+            # Example of more detailed display for gallery-like results
+            if ($results[0] -is [psobject] -and $results[0].PSObject.Properties.Name -contains "gallery_id") {
+                Write-Host "`n--- Detailed Gallery Results ---" -ForegroundColor Green
+                foreach ($gallery in $results) {
+                    Write-Host "Gallery ID: $($gallery.gallery_id)"
+                    Write-Host "Title: $($gallery.title)"
+                    # Write-Host "Group: $($gallery.group)"
+                    Write-Host "Artist(s): $($gallery.artist)"
+                    Write-Host "Tags: $($gallery.tags)"
+                    Write-Host "Language: $($gallery.language)"
+                    Write-Host "Post Date: $($gallery.post_date)"
+                    Write-Host "Pages: $($gallery.count)"
+                    Write-Host "--------------------------------"
+                }
+            }
+        } else {
+            Write-Host "No results found for the query." -ForegroundColor Yellow
+        }
+
+		$stopwatch_main.Stop()
+		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+    }
+    catch {
+        Write-Host "Error: An unexpected error occurred in Search-Database (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
 #endregion
 ##########################################################################
 
 #region Main Menu
 function Show-Menu {
-    Clear-Host
-    Write-Host "================ Hitomi.la Gallery Manager ================" -ForegroundColor Blue
+    # Clear-Host
+    Write-Host "`n============== Gallery-DL Hitomi.la Manager ==============" -ForegroundColor Blue
     Write-Host "1. Fetch Gallery Metadata (Invoke-GalleryDL)" -ForegroundColor Blue
     Write-Host "2. Import Gallery Info to DB (Import-GalleryInfo)" -ForegroundColor Blue
     Write-Host "3. Download Galleries from DB (Download-Gallery)" -ForegroundColor Blue
-    Write-Host "4. Mark Favorites (Mark-Favorites)" -ForegroundColor Blue
+    Write-Host "4. Search Database by SQL Query" -ForegroundColor Blue
+    Write-Host "5. Mark Favorites (Mark-Favorites)" -ForegroundColor Blue
     Write-Host "Q. Quit" -ForegroundColor Blue
     Write-Host "============================================================" -ForegroundColor Blue
 }
@@ -554,9 +606,11 @@ while ($true) {
 			}
             
         }
-        '4' { Mark-Favorites }
+        '4' { Search-Database }
+        '5' { Mark-Favorites }
         'q' { return }
     }
+	[console]::beep()
     Pause
 }
 #endregion
