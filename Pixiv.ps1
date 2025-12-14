@@ -540,6 +540,7 @@ function Search-Database {
 		
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 
+        Write-Host "Available columns for search: post_id, title, type, user_name, user_id, date, tags, caption, page_count, sanity_level, illust_ai_type, illust_book_style, rating, downloaded, favorite, deleted" -ForegroundColor Green
         $whereClause = Read-Host "Enter WHERE clause to search the database (e.g., user_name = 'some_artist' AND page_count > 10)"
         if ([string]::IsNullOrWhiteSpace($whereClause)) {
             Write-Host "Empty WHERE clause. Aborting search." -ForegroundColor Yellow
