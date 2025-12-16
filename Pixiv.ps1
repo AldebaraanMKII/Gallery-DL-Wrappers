@@ -540,7 +540,7 @@ function Search-Database {
 		
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 
-        Write-Host "Available columns for search: post_id, title, type, user_name, user_id, date, tags, caption, page_count, sanity_level, illust_ai_type, illust_book_style, rating, downloaded, favorite, deleted" -ForegroundColor Green
+        Write-Host "Available columns for search: post_id [int], title [string], type [string], user_name [string], user_id [int], date [string], tags [string], caption [string], page_count [int], sanity_level [int], illust_ai_type [int], illust_book_style [int], rating [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1]" -ForegroundColor Green
         $whereClause = Read-Host "Enter WHERE clause to search the database (e.g., user_name = 'some_artist' AND page_count > 10)"
         if ([string]::IsNullOrWhiteSpace($whereClause)) {
             Write-Host "Empty WHERE clause. Aborting search." -ForegroundColor Yellow
@@ -553,7 +553,7 @@ function Search-Database {
 
         if ($results) {
             Write-Host "`n--- Search Results ---" -ForegroundColor Green
-            $results | Format-Table -AutoSize
+            # $results | Format-Table -AutoSize
 
             # Example of more detailed display for post-like results
             if ($results[0] -is [psobject] -and $results[0].PSObject.Properties.Name -contains "post_id") {
