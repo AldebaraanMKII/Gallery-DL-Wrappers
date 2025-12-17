@@ -376,37 +376,10 @@ function Download-Post {
                 Write-Host "Processing post: $postTitle" -ForegroundColor Blue
 ##########################################################################
                 #region Path and Filename Resolution
-                $directoryComponents = $DirectoryVariable.Split('/', [System.StringSplitOptions]::RemoveEmptyEntries)
-                $gdlDirectoryComponents = @()
-                foreach ($component in $directoryComponents) {
-                    $tempComponent = $component
-                    $tempComponent = $tempComponent -replace '%user_name%', $post.user_name
-                    $tempComponent = $tempComponent -replace '%date_yyyy-MM-dd%', '{date:%Y-%m-%d}'
-                    $dbColumns = "post_id", "title", "type", "user_name", "user_id", "date", "tags", "caption", "page_count", "sanity_level", "illust_ai_type", "illust_book_style", "rating"
-                    foreach ($col in $dbColumns) {
-                        $tempComponent = $tempComponent -replace "%$col%", "{${col}}"
-                    }
-                    $tempComponent = $tempComponent.TrimStart('[').TrimEnd(']')
-                    $gdlDirectoryComponents += "`"$tempComponent`""
-                }
+                $dbColumns = "post_id", "title", "type", "user_name", "user_id", "date", "tags", "caption", "page_count", "sanity_level", "illust_ai_type", "illust_book_style", "rating"
                 
-                $finalGdlDirectoryFormat = "[$($gdlDirectoryComponents -join ',')]"
-                if ($TachiyomiCompatibility) {
-                    $chapterGdlDirectoryComponents = $gdlDirectoryComponents + '"Chapter"'
-                    $finalGdlDirectoryFormat = "[$($chapterGdlDirectoryComponents -join ',')]"
-                }
-
-                $gdlFilenameFormat = $FilenameVariable
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%user_name%', $post.user_name
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%date_yyyy-MM-dd%', '{date:%Y-%m-%d}'
-                foreach ($col in $dbColumns) {
-                    $gdlFilenameFormat = $gdlFilenameFormat -replace "%$col%", "{${col}}"
-                }
-                $gdlFilenameFormat = $gdlFilenameFormat.TrimStart('[').TrimEnd(']')
-
+                # Resolve directory path using PowerShell
                 $psResolvedDirectory = $DirectoryVariable
-                $psResolvedDirectory = $psResolvedDirectory -replace '%user_name%', $post.user_name
-##########################################################################
                 foreach ($prop in $post.PSObject.Properties) {
                     if ($prop.Name -eq 'date') {
                         $match = [regex]::Match($psResolvedDirectory, '%date_([^%]+)%')
@@ -418,6 +391,9 @@ function Download-Post {
                     } else {
                         $placeholder = "%$($prop.Name)%"
                         $psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $prop.Value
+                        if ($prop.Name -eq 'post_id') {
+                            $psResolvedDirectory = $psResolvedDirectory -replace '%id%', $prop.Value
+                        }
                     }
                 }
 
@@ -429,10 +405,36 @@ function Download-Post {
                 
                 $galleryMainFolder = Join-Path -Path $DownloadPath -ChildPath $sanitizedDirectoryName
                 $galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
+
+                # Prepare filename format for gallery-dl
+                # First, resolve all placeholders that can be resolved from the database
+                $gdlFilenameFormat = $FilenameVariable
+                foreach ($prop in $post.PSObject.Properties) {
+                    if ($prop.Name -eq 'date') {
+                        $match = [regex]::Match($gdlFilenameFormat, '%date_([^%]+)%')
+                        if ($match.Success) {
+                            $dateFormat = $match.Groups[1].Value
+                            $formattedDate = (Get-Date $post.date).ToString($dateFormat)
+                            $gdlFilenameFormat = $gdlFilenameFormat -replace $match.Value, $formattedDate
+                        }
+                    } else {
+                        $placeholder = "%$($prop.Name)%"
+                        $gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $prop.Value
+                    }
+                }
+                # Also handle %id% alias, as post_id is the actual column name
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%id%', $post.post_id
+
+                # Second, convert any remaining script-specific placeholders to gallery-dl format
+                # This is mainly for numbering placeholders that gallery-dl must handle
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num}'
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%number%', '{number}'
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%page_count%', '{page_count}'
+                
                 #endregion
 ##########################################################################
-                Write-Host "Executing command: ($GalleryDLPath -d `"$DownloadPath`" -o directory=`"$finalGdlDirectoryFormat`" -f `"$gdlFilenameFormat`" --write-info-json -P 'metadata@post' -O filename='[{user['name']}] ({id}) {title}.json' `"$postUrl`")" -ForegroundColor Cyan
-                & $GalleryDLPath -d "$DownloadPath" -o directory="$finalGdlDirectoryFormat" -f "$gdlFilenameFormat" --write-info-json -P 'metadata@post' -O filename='[{user['name']}] ({id}) {title}.json' $postUrl
+                Write-Host "Executing command: ($GalleryDLPath -d `"$galleryChapterFolder`" -f `"$gdlFilenameFormat`" -o directory=`".`" --write-info-json -P 'metadata@post' -O filename='[{user['name']}] ({id}) {title}.json' `"$postUrl`")" -ForegroundColor Cyan
+                & $GalleryDLPath -d "$galleryChapterFolder" -f "$gdlFilenameFormat" -o directory="." --write-info-json -P 'metadata@post' -O filename='[{user['name']}] ({id}) {title}.json' $postUrl
                 $result = 'success'
 ##########################################################################
                 if ($result -eq 'success') {
