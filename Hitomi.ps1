@@ -387,7 +387,10 @@ function Download-Gallery {
 		
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 
+		
         if (-not ($WhereClause)) {
+			Write-Host "Available columns for query: gallery_id [int], title [string], title_jpn [string], type [string], language [string], lang [string], post_date [string], tags [string], artist [string], group_name [string], parody [string], characters [string], count [int], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1]" -ForegroundColor Green
+			
             $WhereClause = Read-Host "Enter WHERE clause for download"
         }
 
