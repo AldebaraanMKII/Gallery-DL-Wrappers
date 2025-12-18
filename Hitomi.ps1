@@ -436,6 +436,10 @@ function Download-Gallery {
 $gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num}'
 $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
                 }
+
+                # Replace %unix_timestamp% with actual value
+                $unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%unix_timestamp%', $unixTimestamp
                 # $gdlFilenameFormat = $gdlFilenameFormat.TrimStart('[').TrimEnd(']')
 
                 $psResolvedDirectory = $DirectoryVariable
@@ -455,6 +459,10 @@ $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
                         $psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $prop.Value
                     }
                 }
+
+                # Replace %unix_timestamp% with actual value
+                $unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+                $psResolvedDirectory = $psResolvedDirectory -replace '%unix_timestamp%', $unixTimestamp
 
                 $invalidPathChars = [System.IO.Path]::GetInvalidPathChars()
                 $invalidFileNameChars = [System.IO.Path]::GetInvalidFileNameChars()

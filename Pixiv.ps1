@@ -397,6 +397,10 @@ function Download-Post {
                     }
                 }
 
+                # Replace %unix_timestamp% with actual value
+                $unixTimestamp = [long]([datetime]::Parse($post.date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+                $psResolvedDirectory = $psResolvedDirectory -replace '%unix_timestamp%', $unixTimestamp
+
                 $invalidPathChars = [System.IO.Path]::GetInvalidPathChars()
                 $invalidFileNameChars = [System.IO.Path]::GetInvalidFileNameChars()
                 $allInvalidChars = ($invalidPathChars + $invalidFileNameChars | Where-Object { $_ -ne '/' -and $_ -ne '\' } | Select-Object -Unique) -join ''
@@ -422,6 +426,9 @@ function Download-Post {
                         $gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $prop.Value
                     }
                 }
+                # Replace %unix_timestamp% with actual value
+                $unixTimestamp = [long]([datetime]::Parse($post.date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%unix_timestamp%', $unixTimestamp
                 # Also handle %id% alias, as post_id is the actual column name
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%id%', $post.post_id
 
@@ -430,8 +437,7 @@ function Download-Post {
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num}'
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%number%', '{number}'
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%page_count%', '{page_count}'
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'                
-                #endregion
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'                #endregion
 ##########################################################################
                 Write-Host "Executing command: ($GalleryDLPath -d `"$galleryChapterFolder`" -f `"$gdlFilenameFormat`" -o directory=`".`" --write-info-json -P 'metadata@post' -O filename='[{user['name']}] ({id}) {title}.json' `"$postUrl`")" -ForegroundColor Cyan
                 & $GalleryDLPath -d "$galleryChapterFolder" -f "$gdlFilenameFormat" -o directory="." --write-info-json -P 'metadata@post' -O filename='[{user['name']}] ({id}) {title}.json' $postUrl
