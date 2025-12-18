@@ -14,6 +14,8 @@
 ##########################################################################
 #region Configuration
 . "$PSScriptRoot/(config) Pixiv.ps1"
+$AbsoluteConfigPath = Resolve-Path -Path $GalleryDlConfigLocation
+$AbsoluteCachePath = Resolve-Path -Path $CacheFilePath
 #endregion
 ##########################################################################
 #region Helper Functions
@@ -273,8 +275,14 @@ function Invoke-PostDL {
 			$currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
 			
 			Write-Host "`nProcessing post: $Label" -ForegroundColor Blue
-            $command = "$GalleryDLPath -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""{user['name']}""]' --filter 'date > datetime($dateFilter)' --write-info-json --no-download -P 'metadata@post' -O filename='[{user['name']}] ({id}) {title}.json' `"$URL`""  
-            Write-Host "Executing command: $command" -ForegroundColor Blue
+            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""{user['name']}""]' --filter 'date > datetime($dateFilter)' "
+            if ($CreateMetadataJson) {
+                $command += "--write-info-json "
+                $command += "-P 'metadata@post' "
+                $command += "-O 'filename='[{user['name']}] ({id}) {title}.json'' "
+            }
+            $command += "--no-download `"$URL`""
+			Write-Host "Executing command: $command" -ForegroundColor Blue
 			
             Invoke-Expression -Command $command *>&1
             $result = 'success'
@@ -441,6 +449,8 @@ function Download-Post {
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'                #endregion
 ##########################################################################
                 $gdlArgs = @(
+                    "--config", $AbsoluteConfigPath,
+                    "-o", "cache.file=$AbsoluteCachePath",
                     "-d", $galleryChapterFolder,
                     "-f", $gdlFilenameFormat,
                     "-o", "directory=."

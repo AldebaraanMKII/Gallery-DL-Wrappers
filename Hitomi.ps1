@@ -14,6 +14,8 @@
 ##########################################################################
 #region Configuration
 . "$PSScriptRoot/(config) Hitomi.ps1"
+$AbsoluteConfigPath = Resolve-Path -Path $GalleryDlConfigLocation
+$AbsoluteCachePath = Resolve-Path -Path $CacheFilePath
 #endregion
 ##########################################################################
 #region Helper Functions
@@ -298,9 +300,13 @@ function Invoke-GalleryDL {
                 $dateFilter = "$($date.Year), $($date.Month), $($date.Day), $($date.Hour), $($date.Minute), $($date.Second)"
             }
 			
-			Write-Host "`nProcessing URL: $Label" -ForegroundColor Blue
-			
-            $command = "$GalleryDLPath -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""{artist!S or group!S}""]' --filter 'datetime($dateFilter) <= date or terminate()' --write-info-json --no-download -P 'metadata@post' -O filename='({gallery_id}) {title}.json' `"$URL`""
+            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""{artist!S or group!S}""]' --filter 'datetime($dateFilter) <= date or terminate()' "
+            if ($CreateMetadataJson) {
+                $command += "--write-info-json "
+                $command += "-P 'metadata@post' "
+                $command += "-O 'filename='({gallery_id}) {title}.json'' "
+            }
+            $command += "--no-download `"$URL`""
 			
             Write-Host "Executing command: $command" -ForegroundColor Blue
             Invoke-Expression -Command $command *>&1
@@ -477,6 +483,8 @@ $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
                 #endregion
 ##########################################################################
                 $gdlArgs = @(
+                    "--config", $AbsoluteConfigPath,
+                    "-o", "cache.file=$AbsoluteCachePath",
                     "-d", $DownloadPath,
                     "-o", "directory=$finalGdlDirectoryFormat",
                     "-f", $gdlFilenameFormat
