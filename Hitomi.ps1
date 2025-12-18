@@ -433,6 +433,8 @@ function Download-Gallery {
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%post_date_yyyy-MM-dd%', '{date:%Y-%m-%d}'
                 foreach ($col in $dbColumns) {
                     $gdlFilenameFormat = $gdlFilenameFormat -replace "%$col%", "{${col}}"
+$gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num}'
+$gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
                 }
                 # $gdlFilenameFormat = $gdlFilenameFormat.TrimStart('[').TrimEnd(']')
 

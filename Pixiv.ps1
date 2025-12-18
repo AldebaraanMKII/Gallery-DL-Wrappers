@@ -430,7 +430,7 @@ function Download-Post {
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num}'
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%number%', '{number}'
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%page_count%', '{page_count}'
-                
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'                
                 #endregion
 ##########################################################################
                 Write-Host "Executing command: ($GalleryDLPath -d `"$galleryChapterFolder`" -f `"$gdlFilenameFormat`" -o directory=`".`" --write-info-json -P 'metadata@post' -O filename='[{user['name']}] ({id}) {title}.json' `"$postUrl`")" -ForegroundColor Cyan
