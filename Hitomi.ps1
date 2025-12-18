@@ -297,10 +297,11 @@ function Invoke-GalleryDL {
                 $date = [datetime]::ParseExact($lastFetchDate, "yyyy-MM-dd HH:mm:ss", $null)
                 $dateFilter = "$($date.Year), $($date.Month), $($date.Day), $($date.Hour), $($date.Minute), $($date.Second)"
             }
-            
-            # Write-Host "`nProcessing gallery: $Label" -ForegroundColor Blue
-            # $command = "$GalleryDLPath -d `"$DownloadPath`" -o directory='[""$MetadataDirName""]' --filter 'datetime($dateFilter) <= date or terminate()' --write-info-json --no-download -O filename='({artist!S})_({date:%Y-%m-%d})_{gallery_id}'.json `"$URL`""
+			
+			Write-Host "`nProcessing URL: $Label" -ForegroundColor Blue
+			
             $command = "$GalleryDLPath -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""{artist!S or group!S}""]' --filter 'datetime($dateFilter) <= date or terminate()' --write-info-json --no-download -P 'metadata@post' -O filename='({gallery_id}) {title}.json' `"$URL`""
+			
             Write-Host "Executing command: $command" -ForegroundColor Blue
             Invoke-Expression -Command $command *>&1
             $result = 'success'
@@ -475,8 +476,21 @@ $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
 
                 #endregion
 ##########################################################################
-                Write-Host "Executing command: ($GalleryDLPath -d `"$DownloadPath`" -o directory=`"$finalGdlDirectoryFormat`" -f `"$gdlFilenameFormat`" --write-info-json -P 'metadata@post' -O filename='({gallery_id}) {title}.json' `"$galleryUrl`")" -ForegroundColor Cyan
-                & $GalleryDLPath -d "$DownloadPath" -o directory="$finalGdlDirectoryFormat" -f "$gdlFilenameFormat" --write-info-json -P 'metadata@post' -O filename='({gallery_id}) {title}.json' $galleryUrl
+                $gdlArgs = @(
+                    "-d", $DownloadPath,
+                    "-o", "directory=$finalGdlDirectoryFormat",
+                    "-f", $gdlFilenameFormat
+                )
+                if ($CreateMetadataJson) {
+                    $gdlArgs += "--write-info-json"
+                    $gdlArgs += "-P", "metadata@post"
+                    $gdlArgs += "-O", "filename=({gallery_id}) {title}.json"
+                }
+				
+				$gdlArgs += $galleryUrl
+
+                Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
+                & $GalleryDLPath $gdlArgs
                 $result = 'success'
 ##########################################################################
                 if ($result -eq 'success') {

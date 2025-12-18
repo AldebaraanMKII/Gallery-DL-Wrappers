@@ -272,9 +272,10 @@ function Invoke-PostDL {
 			
 			$currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
 			
-            Write-Host "`nProcessing post: $Label" -ForegroundColor Blue
+			Write-Host "`nProcessing post: $Label" -ForegroundColor Blue
             $command = "$GalleryDLPath -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""{user['name']}""]' --filter 'date > datetime($dateFilter)' --write-info-json --no-download -P 'metadata@post' -O filename='[{user['name']}] ({id}) {title}.json' `"$URL`""  
             Write-Host "Executing command: $command" -ForegroundColor Blue
+			
             Invoke-Expression -Command $command *>&1
             $result = 'success'
             if ($result -eq 'success') {
@@ -439,8 +440,21 @@ function Download-Post {
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%page_count%', '{page_count}'
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'                #endregion
 ##########################################################################
-                Write-Host "Executing command: ($GalleryDLPath -d `"$galleryChapterFolder`" -f `"$gdlFilenameFormat`" -o directory=`".`" --write-info-json -P 'metadata@post' -O filename='[{user['name']}] ({id}) {title}.json' `"$postUrl`")" -ForegroundColor Cyan
-                & $GalleryDLPath -d "$galleryChapterFolder" -f "$gdlFilenameFormat" -o directory="." --write-info-json -P 'metadata@post' -O filename='[{user['name']}] ({id}) {title}.json' $postUrl
+                $gdlArgs = @(
+                    "-d", $galleryChapterFolder,
+                    "-f", $gdlFilenameFormat,
+                    "-o", "directory=."
+                )
+                if ($CreateMetadataJson) {
+                    $gdlArgs += "--write-info-json"
+                    $gdlArgs += "-P", "metadata@post"
+                    $gdlArgs += "-O", "filename=[{user['name']}] ({id}) {title}.json"
+                }
+				
+				$gdlArgs += $postUrl
+				
+                Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
+                & $GalleryDLPath $gdlArgs
                 $result = 'success'
 ##########################################################################
                 if ($result -eq 'success') {
