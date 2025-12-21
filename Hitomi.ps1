@@ -249,6 +249,35 @@ function Add-Metadata-To-Database {
     }
 }
 ##########################################################################
+function Create-Database-If-It-Doesnt-Exist {
+	if (-not (Test-Path -Path $DatabasePath)) {
+		$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS URL (url TEXT PRIMARY KEY, last_fetch_date TEXT);"
+		Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
+	
+		$createTableQuery = "CREATE TABLE IF NOT EXISTS Galleries (
+			gallery_id INTEGER PRIMARY KEY,
+			title TEXT,
+			title_jpn TEXT,
+			type TEXT,
+			language TEXT,
+			lang TEXT,
+			post_date TEXT,
+			tags TEXT,
+			artist TEXT,
+			group_name TEXT,
+			parody TEXT,
+			characters TEXT,
+			count INTEGER,
+			label TEXT,
+			downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
+			favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
+			deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
+		);"
+		Invoke-SqliteQuery -DataSource $DatabasePath -Query $createTableQuery
+		Write-Host "Database created at: $DatabasePath" -ForegroundColor Green
+	}
+}
+##########################################################################
 function Invoke-GalleryDL {
     <#
     .SYNOPSIS
@@ -257,33 +286,6 @@ function Invoke-GalleryDL {
     try {
         Test-PSSQLiteModule
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
-
-        if (-not (Test-Path -Path $DatabasePath)) {
-            $createUrlTableQuery = "CREATE TABLE IF NOT EXISTS URL (url TEXT PRIMARY KEY, last_fetch_date TEXT);"
-            Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
-
-            $createTableQuery = "CREATE TABLE IF NOT EXISTS Galleries (
-                gallery_id INTEGER PRIMARY KEY,
-                title TEXT,
-                title_jpn TEXT,
-                type TEXT,
-                language TEXT,
-                lang TEXT,
-                post_date TEXT,
-                tags TEXT,
-                artist TEXT,
-                group_name TEXT,
-                parody TEXT,
-                characters TEXT,
-                count INTEGER,
-                label TEXT,
-                downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
-                favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
-                deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
-            );"
-            Invoke-SqliteQuery -DataSource $DatabasePath -Query $createTableQuery
-            Write-Host "Database created at: $DatabasePath" -ForegroundColor Green
-        }
 
         foreach ($item in $UrlList) {
             $Label = $item[0]
@@ -664,6 +666,8 @@ function Show-Menu {
     Write-Host "Q. Quit" -ForegroundColor Blue
     Write-Host "============================================================" -ForegroundColor Blue
 }
+
+Create-Database-If-It-Doesnt-Exist
 
 while ($true) {
     Show-Menu

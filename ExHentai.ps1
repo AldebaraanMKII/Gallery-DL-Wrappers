@@ -228,6 +228,36 @@ function Add-Metadata-To-Database {
     }
 }
 ##########################################################################
+function Create-Database-If-It-Doesnt-Exist {
+	if (-not (Test-Path -Path $DatabasePath)) {
+		$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS URL (url TEXT PRIMARY KEY, last_fetch_date TEXT);"
+		Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
+	
+		$createTableQuery = "CREATE TABLE IF NOT EXISTS Galleries (
+			gid INTEGER PRIMARY KEY,
+			token TEXT,
+			title TEXT,
+			title_jpn TEXT,
+			eh_category TEXT,
+			uploader TEXT,
+			artists TEXT,
+			post_date TEXT,
+			language TEXT,
+			lang TEXT,
+			filesize INTEGER,
+			filecount INTEGER,
+			tags TEXT,
+			ai_generated INTEGER DEFAULT 0 CHECK (ai_generated IN (0,1)),
+			label TEXT,
+			downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
+			favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
+			deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
+		);"
+		Invoke-SqliteQuery -DataSource $DatabasePath -Query $createTableQuery
+		Write-Host "Database created at: $DatabasePath" -ForegroundColor Green
+	}
+}
+##########################################################################
 function Invoke-GalleryDL {
     <#
     .SYNOPSIS
@@ -236,35 +266,7 @@ function Invoke-GalleryDL {
     try {
         Test-PSSQLiteModule
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
-
-        if (-not (Test-Path -Path $DatabasePath)) {
-            $createUrlTableQuery = "CREATE TABLE IF NOT EXISTS URL (url TEXT PRIMARY KEY, last_fetch_date TEXT);"
-            Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
-
-            $createTableQuery = "CREATE TABLE IF NOT EXISTS Galleries (
-                gid INTEGER PRIMARY KEY,
-                token TEXT,
-                title TEXT,
-                title_jpn TEXT,
-                eh_category TEXT,
-                uploader TEXT,
-                artists TEXT,
-                post_date TEXT,
-                language TEXT,
-                lang TEXT,
-                filesize INTEGER,
-                filecount INTEGER,
-                tags TEXT,
-                label TEXT,
-                downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
-                favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
-                deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1)),
-                ai_generated INTEGER DEFAULT 0 CHECK (ai_generated IN (0,1))
-            );"
-            Invoke-SqliteQuery -DataSource $DatabasePath -Query $createTableQuery
-            Write-Host "Database created at: $DatabasePath" -ForegroundColor Green
-        }
-
+		
         foreach ($item in $UrlList) {
             $Label = $item[0]
             $URL = $item[1]
@@ -314,6 +316,7 @@ function Import-GalleryInfo {
     try {
         Test-PSSQLiteModule
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
+		
         $CurrentDate = Get-Date -Format "yyyyMMdd_HHmmss"
 
 		$MetadataBaseDir = Join-Path -Path "$DownloadPath" -ChildPath "MetadataTemp"
@@ -372,7 +375,6 @@ function Download-Gallery {
         Test-PSSQLiteModule
 		
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
-
 		
         if (-not ($WhereClause)) {
 			Write-Host "Available columns for query: gid, token, title, title_jpn, eh_category, uploader, artists, post_date, language, lang, filesize, filecount, tags, label, downloaded, favorite, deleted, ai_generated" -ForegroundColor Green
@@ -641,6 +643,8 @@ function Show-Menu {
     Write-Host "Q. Quit" -ForegroundColor Blue
     Write-Host "============================================================" -ForegroundColor Blue
 }
+
+Create-Database-If-It-Doesnt-Exist
 
 while ($true) {
     Show-Menu
