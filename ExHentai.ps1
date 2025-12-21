@@ -200,15 +200,15 @@ function Add-Metadata-To-Database {
                 title_jpn = $fixed_TitleJPN.Trim()
                 eh_category = $jsonContent.eh_category
                 uploader = $jsonContent.uploader
-                artist = $fixed_artists
+                artists = $fixed_artists
                 post_date = $jsonContent.date
                 language = $jsonContent.language
                 lang = $jsonContent.lang
                 filesize = $jsonContent.filesize
                 filecount = [int]$jsonContent.filecount
                 tags = $fixed_tags
-                label = $DirectoryLabel
                 ai_generated = $ai_generated
+                label = $DirectoryLabel
             }
             $columns = $insertData.Keys -join ', '
             $values = ($insertData.GetEnumerator() | ForEach-Object {
