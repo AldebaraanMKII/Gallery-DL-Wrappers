@@ -183,7 +183,7 @@ function Add-Metadata-To-Database {
             }
             
             $ai_generated = 0
-            if ($jsonContent.title -like '*[AI Generated]*') {
+            if (($jsonContent.title -match '\[AI Generated\]') -or ($jsonContent.tags -contains 'misc:ai generated')) {
                 $ai_generated = 1
             }
 
