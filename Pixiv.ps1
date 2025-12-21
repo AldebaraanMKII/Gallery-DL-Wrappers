@@ -275,11 +275,11 @@ function Invoke-PostDL {
 			$currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
 			
 			Write-Host "`nProcessing post: $Label" -ForegroundColor Blue
-            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""{user['name']}""]' --filter 'date > datetime($dateFilter)' "
+            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --filter 'date > datetime($dateFilter)' "
             if ($CreateMetadataJson) {
                 $command += "--write-info-json "
                 $command += "-P 'metadata@post' "
-                $command += "-O 'filename='[{user['name']}] ({id}) {title}.json'' "
+                $command += "-O 'filename=[{user['name']}] ({id}) {title}.json' "
             }
             $command += "--no-download `"$URL`""
 			Write-Host "Executing command: $command" -ForegroundColor Blue

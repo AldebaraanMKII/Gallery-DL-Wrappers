@@ -1,0 +1,663 @@
+#>##########################################################################
+#region Configuration
+. "$PSScriptRoot/(config) ExHentai.ps1"
+$AbsoluteConfigPath = Resolve-Path -Path $GalleryDlConfigLocation
+$AbsoluteCachePath = Resolve-Path -Path $CacheFilePath
+#endregion
+##########################################################################
+#region Helper Functions
+function New-ComicInfoXml {
+    param(
+        [Parameter(Mandatory=$true)]
+        [psobject]$Gallery,
+        [Parameter(Mandatory=$true)]
+        [string]$DestinationPath
+    )
+
+    try {
+        $comicInfoPath = Join-Path -Path $DestinationPath -ChildPath "ComicInfo.xml"
+        if (-not (Test-Path -Path (Split-Path $comicInfoPath -Parent))) {
+            New-Item -ItemType Directory -Path (Split-Path $comicInfoPath -Parent) -Force | Out-Null
+        }
+        $xml = New-Object -TypeName System.Xml.XmlDocument
+        $xml.LoadXml('<?xml version="1.0" encoding="UTF-8"?><ComicInfo xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"></ComicInfo>')
+
+        $root = $xml.ComicInfo
+        $root.AppendChild($xml.CreateElement("Title")).InnerText = "Chapter"
+        $root.AppendChild($xml.CreateElement("Series")).InnerText = $Gallery.title
+        $summaryLines = @()
+        if (-not [string]::IsNullOrWhiteSpace($Gallery.eh_category)) {
+            $summaryLines += "Category: $($Gallery.eh_category)"
+        }
+        $summaryLines += "Pages: $($Gallery.filecount)"
+        $summaryLines += "Language: $($Gallery.language)"
+        $root.AppendChild($xml.CreateElement("Summary")).InnerText = $summaryLines -join "`n"
+		
+		$artistTag = $Gallery.tags | Where-Object { $_ -like 'artist:*' } | Select-Object -First 1
+        $artist = if ($artistTag) { $artistTag.Split(':')[1] } else { '' }
+		
+        $root.AppendChild($xml.CreateElement("Writer")).InnerText = $artist
+        $root.AppendChild($xml.CreateElement("Penciller")).InnerText = $artist
+        $root.AppendChild($xml.CreateElement("Translator")).InnerText = $Gallery.language
+        $root.AppendChild($xml.CreateElement("Genre")).InnerText = ($Gallery.tags -join ', ')
+        $root.AppendChild($xml.CreateElement("Web")).InnerText = "https://exhentai.org/g/$($Gallery.gid)/$($Gallery.token)/"
+        
+        $tyNamespace = "http://www.w3.org/2001/XMLSchema"
+        $publishingStatus = $xml.CreateElement("ty", "PublishingStatusTachiyomi", $tyNamespace)
+        $publishingStatus.InnerText = "Completed"
+        $root.AppendChild($publishingStatus)
+
+        $categories = $xml.CreateElement("ty", "Categories", $tyNamespace)
+        $categories.InnerText = "exhentai"
+        $root.AppendChild($categories)
+
+        $date = [datetime]::ParseExact($Gallery.date, "yyyy-MM-dd HH:mm:ss", $null)
+        $root.AppendChild($xml.CreateElement("Day")).InnerText = $date.Day
+        $root.AppendChild($xml.CreateElement("Month")).InnerText = $date.Month
+        $root.AppendChild($xml.CreateElement("Year")).InnerText = $date.Year
+
+        $xml.Save($comicInfoPath)
+        Write-Host "Successfully created ComicInfo.xml for gallery: $($Gallery.title)" -ForegroundColor Green
+    }
+    catch {
+        Write-Host "Error: An error occurred in New-ComicInfoXml for gallery '$($Gallery.title)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
+##########################################################################
+function New-DetailsJson {
+    param(
+        [Parameter(Mandatory=$true)]
+        [psobject]$Gallery,
+        [Parameter(Mandatory=$true)]
+        [string]$GalleryMainFolder,
+        [Parameter(Mandatory=$true)]
+        [string]$GalleryChapterFolder # Needed for cover image logic
+    )
+
+    try {
+        $detailsJsonPath = Join-Path -Path $GalleryMainFolder -ChildPath "details.json"
+        
+        $descriptionLines = @()
+        if (-not [string]::IsNullOrWhiteSpace($Gallery.eh_category)) {
+            $descriptionLines += "Category: $($Gallery.eh_category)"
+        }
+        $descriptionLines += "Pages: $($Gallery.filecount)"
+        $descriptionLines += "Language: $($Gallery.language)"
+        $description = $descriptionLines -join "`n"
+
+		$artistTag = $Gallery.tags | Where-Object { $_ -like 'artist:*' } | Select-Object -First 1
+        $artist = if ($artistTag) { $artistTag.Split(':')[1] } else { '' }
+
+        $detailsJsonContent = @{
+            title = $Gallery.title
+            author = $artist
+            description = $description
+            genre = $Gallery.tags
+            status = "2"
+            "_status values" = @("0 = Unknown", "1 = Ongoing", "2 = Completed", "3 = Licensed")
+        } | ConvertTo-Json -Depth 3
+        [System.IO.File]::WriteAllText($detailsJsonPath, $detailsJsonContent, [System.Text.Encoding]::UTF8)
+
+        Write-Host "Successfully created details.json for gallery: $($Gallery.title)" -ForegroundColor Green
+    }
+    catch {
+        Write-Host "Error: An error occurred in New-DetailsJson for gallery '$($Gallery.title)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
+##########################################################################
+function Test-PSSQLiteModule {
+    <#
+    .SYNOPSIS
+        Checks if the PSSQLite module is installed and prompts the user to install it if it is not.
+    #>
+    try {
+        if (-not (Get-Module -ListAvailable -Name PSSQLite)) {
+            Write-Host "Warning: The PSSQLite module is not installed. This module is required for SQLite database operations." -ForegroundColor Yellow
+            $install = Read-Host "Do you want to install it now? (y/n)"
+            if ($install -eq 'y') {
+                Write-Host "Installing PSSQLite module..." -ForegroundColor Blue
+                Install-Module -Name PSSQLite -Scope CurrentUser -Force
+                Write-Host "PSSQLite module installed successfully." -ForegroundColor Green
+            }
+            else {
+                Write-Host "Error: PSSQLite module not installed. Aborting script." -ForegroundColor Red
+                throw "PSSQLite module not installed."
+            }
+        }
+        Import-Module PSSQLite
+    }
+    catch {
+        throw "An error occurred during PSSQLite module check or installation: $($_.Exception.Message)"
+    }
+}
+##########################################################################
+function Archive-Metadata-Files {
+    param (
+        [string]$MetadataDirectory,
+        [string]$DirectoryLabel,
+        [string]$CurrentDate
+    )
+    $archiveName = "ExHentai_Metadata_($($DirectoryLabel))_$($CurrentDate).7z"
+	
+    if (-not (Test-Path -Path $MetadataArchiveFolder)) {
+        New-Item -Path $MetadataArchiveFolder -ItemType Directory -Force | Out-Null
+    }
+    $archivePathName = Join-Path $MetadataArchiveFolder $archiveName
+    if ((Get-ChildItem -Path $MetadataDirectory -ErrorAction SilentlyContinue).Count -gt 0) {
+        if (Get-Command 7z -ErrorAction SilentlyContinue) {
+            Write-Host "Archiving metadata files to $archiveName..." -ForegroundColor Blue
+            $process = Start-Process 7z -ArgumentList "a", "-t7z", "`"$archivePathName`"", "`"$($MetadataDirectory)\*`"" -Wait -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\7z_out.txt" 
+            if ($process.ExitCode -eq 0) {
+                Write-Host "Successfully created archive: $archivePathName" -ForegroundColor Green
+            } else {
+                Write-Host "7-Zip failed with exit code $($process.ExitCode)." -ForegroundColor Red
+                Write-Host "The processed metadata files are located in: $MetadataDirectory" -ForegroundColor Yellow
+            }
+        } else {
+            Write-Host "7-Zip (7z.exe) not found in PATH. Skipping archiving." -ForegroundColor Yellow
+            Write-Host "The processed metadata files are located in: $MetadataDirectory" -ForegroundColor Yellow
+        }
+    } else {
+        Write-Host "No metadata files to archive." -ForegroundColor Yellow
+    }
+}
+##########################################################################
+function Add-Metadata-To-Database {
+    param (
+        [string]$MetadataDirectory,
+        [string]$DatabasePath,
+        [string]$DirectoryLabel
+    )
+    Write-Host "Adding metadata to database..." -ForegroundColor Blue
+    $infoFiles = Get-ChildItem -Path $MetadataDirectory -Filter "*.json" -Recurse
+    foreach ($file in $infoFiles) {
+        try {
+            $jsonContent = Get-Content -LiteralPath $file.FullName | ConvertFrom-Json
+            if ($null -eq $jsonContent) {
+                Write-Host "Error: Could not read or parse JSON file: $($file.FullName)" -ForegroundColor Red
+                continue
+            }
+            $checkQuery = "SELECT 1 FROM Galleries WHERE gid = $($jsonContent.gid)"
+            $exists = Invoke-SqliteQuery -DataSource $DatabasePath -Query $checkQuery
+            if ($exists) {
+                Write-Host "Gallery with ID $($jsonContent.gid) already exists in the database. Skipping." -ForegroundColor Yellow
+                continue
+            }
+            $fixed_Title = $jsonContent.title -replace "'", "''"
+            $fixed_TitleJPN = $jsonContent.title_jpn -replace "'", "''"
+            $fixed_tags = ($jsonContent.tags | ForEach-Object { $_ -replace "'", "''" }) -join ', '
+			
+            $insertData = @{
+                gid = $jsonContent.gid
+                token = $jsonContent.token
+                title = $fixed_Title
+                title_jpn = $fixed_TitleJPN
+                eh_category = $jsonContent.eh_category
+                uploader = $jsonContent.uploader
+                post_date = $jsonContent.date
+                language = $jsonContent.language
+                lang = $jsonContent.lang
+                filesize = $jsonContent.filesize
+                filecount = [int]$jsonContent.filecount
+                tags = $fixed_tags
+                label = $DirectoryLabel
+            }
+            $columns = $insertData.Keys -join ', '
+            $values = ($insertData.GetEnumerator() | ForEach-Object {
+                if ($_.Value -is [int] -or $_.Value -is [double] -or $_.Value -is [decimal]) {
+                    $_.Value
+                } else {
+                    "'$($_.Value)'"
+                }
+            }) -join ', '
+            $insertQuery = "INSERT INTO Galleries ($columns) VALUES ($values)"
+            Invoke-SqliteQuery -DataSource $DatabasePath -Query $insertQuery
+            Write-Host "Successfully inserted gallery with ID $($jsonContent.gid) into the database." -ForegroundColor Green
+        }
+        catch {
+            Write-Host "Error: An error occurred while processing file '$($file.FullName)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+        }
+    }
+}
+##########################################################################
+function Invoke-GalleryDL {
+    <#
+    .SYNOPSIS
+        Processes a list of URLs to generate and execute gallery-dl commands for metadata fetching.
+    #>
+    try {
+        Test-PSSQLiteModule
+		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
+
+        if (-not (Test-Path -Path $DatabasePath)) {
+            $createUrlTableQuery = "CREATE TABLE IF NOT EXISTS URL (url TEXT PRIMARY KEY, last_fetch_date TEXT);"
+            Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
+
+            $createTableQuery = "CREATE TABLE IF NOT EXISTS Galleries (
+                gid INTEGER PRIMARY KEY,
+                token TEXT,
+                title TEXT,
+                title_jpn TEXT,
+                eh_category TEXT,
+                uploader TEXT,
+                post_date TEXT,
+                language TEXT,
+                lang TEXT,
+                filesize INTEGER,
+                filecount INTEGER,
+                tags TEXT,
+                label TEXT,
+                downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
+                favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
+                deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
+            );"
+            Invoke-SqliteQuery -DataSource $DatabasePath -Query $createTableQuery
+            Write-Host "Database created at: $DatabasePath" -ForegroundColor Green
+        }
+
+        foreach ($item in $UrlList) {
+            $Label = $item[0]
+            $URL = $item[1]
+            # Use the global $DownloadPath from (config) ExHentai.ps1
+
+            $lastFetchDateQuery = "SELECT last_fetch_date FROM URL WHERE url = '$URL'"
+            $lastFetchDate = (Invoke-SqliteQuery -DataSource $DatabasePath -Query $lastFetchDateQuery).last_fetch_date
+
+            if (-not $lastFetchDate) {
+                $dateFilter = '2000, 1, 1, 0, 0, 0'
+            } else {
+                $date = [datetime]::ParseExact($lastFetchDate, "yyyy-MM-dd HH:mm:ss", $null)
+                $dateFilter = "$($date.Year), $($date.Month), $($date.Day), $($date.Hour), $($date.Minute), $($date.Second)"
+            }
+			
+            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --filter 'datetime($dateFilter) <= date or terminate()' "
+            if ($CreateMetadataJson) {
+                $command += "--write-info-json "
+                $command += "-P 'metadata@post' "
+                $command += "-O 'filename=({gid}) {title}.json' "
+            }
+            $command += "--no-download `"$URL`""
+			
+            Write-Host "Executing command: $command" -ForegroundColor Blue
+            Invoke-Expression -Command $command *>&1
+            $result = 'success'
+
+            if ($result -eq 'success') {
+                $currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
+                $updateQuery = "INSERT OR REPLACE INTO URL (url, last_fetch_date) VALUES ('$URL', '$currentDate');"
+                Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery		
+				$stopwatch_main.Stop()
+				Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+            }
+        }
+    }
+    catch {
+        Write-Host "Error: An unexpected error occurred in Invoke-GalleryDL (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
+##########################################################################
+function Import-GalleryInfo {
+    <#
+    .SYNOPSIS
+        Imports gallery metadata from info.json files into a SQLite database.
+    #>
+    try {
+        Test-PSSQLiteModule
+		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
+        $CurrentDate = Get-Date -Format "yyyyMMdd_HHmmss"
+
+		$MetadataBaseDir = Join-Path -Path "$DownloadPath" -ChildPath "MetadataTemp"
+##########################################################################
+        if (Test-Path -Path $MetadataBaseDir) {
+            $labelDirs = Get-ChildItem -Path $MetadataBaseDir -Directory
+
+            if ($labelDirs) {
+                foreach ($labelDir in $labelDirs) {
+                    $MetadataDir = $labelDir.FullName
+                    $DirectoryLabel = $labelDir.Name
+                    Write-Host "`nProcessing metadata in directory: $MetadataDir (Label: $DirectoryLabel)..." -ForegroundColor Blue
+                    
+                    $infoFiles = Get-ChildItem -Path $MetadataDir -Filter "*.json" -Recurse
+##########################################################################
+                    if ($infoFiles) {
+						if ($MetadataArchive) {
+							Archive-Metadata-Files -MetadataDirectory $MetadataDir -DirectoryLabel $DirectoryLabel -CurrentDate $CurrentDate
+						}
+                        Add-Metadata-To-Database -MetadataDirectory $MetadataDir -DatabasePath $DatabasePath -DirectoryLabel $DirectoryLabel
+                    } else {
+                        Write-Host "No .json files were found to process in $MetadataDir." -ForegroundColor Yellow
+                    }
+##########################################################################
+                }
+                if ($MetadataDeletion) {
+					Remove-Item -Path $MetadataBaseDir -Recurse -Force
+                    # Write-Host "Removed processed directory: $MetadataDir" -ForegroundColor Green
+                }
+            } else {
+                Remove-Item -Path $MetadataBaseDir -Recurse -Force
+                Write-Host "No label-specific subdirectories found in $MetadataBaseDir. Skipping metadata import." -ForegroundColor Yellow
+            }
+##########################################################################
+        } else {
+            Write-Host "Base metadata directory $MetadataBaseDir doesn't exist. Skipping..." -ForegroundColor Yellow
+        }
+
+		$stopwatch_main.Stop()
+		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+    }
+    catch {
+        Write-Host "Error: An unexpected error occurred in Import-GalleryInfo (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
+##########################################################################
+function Download-Gallery {
+    <#
+    .SYNOPSIS
+        Downloads galleries and creates ComicInfo.xml files based on a SQLite database.
+    #>
+    param (
+        [string]$WhereClause
+    )
+    try {
+        Test-PSSQLiteModule
+		
+		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
+
+		
+        if (-not ($WhereClause)) {
+			Write-Host "Available columns for query: gid, token, title, title_jpn, eh_category, uploader, post_date, language, lang, filesize, filecount, favorites, rating, tags, label, downloaded, favorite, deleted" -ForegroundColor Green
+			
+            $WhereClause = Read-Host "Enter WHERE clause for download"
+        }
+
+        $query = "SELECT * FROM Galleries WHERE $WhereClause"
+        $galleries = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
+##########################################################################
+        foreach ($gallery in $galleries) {
+            try {
+                $galleryId = $gallery.gid
+                $galleryToken = $gallery.token
+                $galleryTitle = $gallery.title
+                $galleryUrl = "https://exhentai.org/g/$($galleryId)/$($galleryToken)/"
+
+                Write-Host "Processing gallery: $galleryTitle" -ForegroundColor Blue
+                
+                $artistTag = $gallery.tags -split ', ' | Where-Object { $_ -like 'artist:*' } | Select-Object -First 1
+                $artist = if ($artistTag) { $artistTag.Split(':')[1] } else { $gallery.uploader }
+
+                #region Path and Filename Resolution
+                $directoryComponents = $DirectoryVariable.Split('/', [System.StringSplitOptions]::RemoveEmptyEntries)
+                $gdlDirectoryComponents = @()
+                foreach ($component in $directoryComponents) {
+                    $tempComponent = $component
+                    $tempComponent = $tempComponent -replace '%artist%', $artist
+                    $tempComponent = $tempComponent -replace '%post_date_yyyy-MM-dd%', '{date:%Y-%m-%d}'
+                    $dbColumns = "gid", "token", "title", "title_jpn", "eh_category", "uploader", "post_date", "language", "lang", "filecount", "label"
+                    foreach ($col in $dbColumns) {
+                        $tempComponent = $tempComponent -replace "%$col%", "{${col}}"
+                    }
+                    $gdlDirectoryComponents += "`"$tempComponent`""
+                }
+                
+                $finalGdlDirectoryFormat = "[$($gdlDirectoryComponents -join ',')]"
+                if ($TachiyomiCompatibility) {
+                    $chapterGdlDirectoryComponents = $gdlDirectoryComponents + '"Chapter"'
+                    $finalGdlDirectoryFormat = "[$($chapterGdlDirectoryComponents -join ',')]"
+                }
+
+                $gdlFilenameFormat = $FilenameVariable
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%artist%', $artist
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%post_date_yyyy-MM-dd%', '{date:%Y-%m-%d}'
+                foreach ($col in $dbColumns) {
+                    $gdlFilenameFormat = $gdlFilenameFormat -replace "%$col%", "{${col}}"
+                }
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num}'
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
+                
+
+                # Replace %unix_timestamp% with actual value
+                $unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%unix_timestamp%', $unixTimestamp
+
+                $psResolvedDirectory = $DirectoryVariable
+                $psResolvedDirectory = $psResolvedDirectory -replace '%artist%', $artist
+                
+                foreach ($prop in $gallery.PSObject.Properties) {
+                    if ($prop.Name -eq 'post_date') {
+                        $match = [regex]::Match($psResolvedDirectory, '%post_date_([^%]+)%')
+                        if ($match.Success) {
+                            $dateFormat = $match.Groups[1].Value
+                            $formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
+                            $psResolvedDirectory = $psResolvedDirectory -replace $match.Value, $formattedDate
+                        }
+                    } else {
+                        $placeholder = "%$($prop.Name)%"
+                        $psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $prop.Value
+                    }
+                }
+
+                # Replace %unix_timestamp% with actual value
+                $unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+                $psResolvedDirectory = $psResolvedDirectory -replace '%unix_timestamp%', $unixTimestamp
+
+                $invalidPathChars = [System.IO.Path]::GetInvalidPathChars()
+                $invalidFileNameChars = [System.IO.Path]::GetInvalidFileNameChars()
+                $allInvalidChars = ($invalidPathChars + $invalidFileNameChars | Where-Object { $_ -ne '/' -and $_ -ne '\' } | Select-Object -Unique) -join ''
+                $regex = "[$([regex]::Escape($allInvalidChars))]"
+                $sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
+                
+                $galleryMainFolder = Join-Path -Path $DownloadPath -ChildPath $sanitizedDirectoryName
+                $galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
+
+                #endregion
+##########################################################################
+                $gdlArgs = @(
+                    "--config", $AbsoluteConfigPath,
+                    "-o", "cache.file=$AbsoluteCachePath",
+                    "-d", $DownloadPath,
+                    "-o", "directory=$finalGdlDirectoryFormat",
+                    "-f", $gdlFilenameFormat
+                )
+                if ($CreateMetadataJson) {
+                    $gdlArgs += "--write-info-json"
+                    $gdlArgs += "-P", "metadata@post"
+                    $gdlArgs += "-O", "filename=({gid}) {title}.json"
+                }
+				
+                $gdlArgs += $galleryUrl
+
+                Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
+                & $GalleryDLPath $gdlArgs
+                $result = 'success'
+##########################################################################
+                if ($result -eq 'success') {
+                    Write-Host "Successfully downloaded gallery: $galleryTitle" -ForegroundColor Green
+
+                    if ($TachiyomiCompatibility) {
+                        New-DetailsJson -Gallery $gallery -GalleryMainFolder $galleryMainFolder -GalleryChapterFolder $galleryChapterFolder
+                        New-ComicInfoXml -Gallery $gallery -DestinationPath $galleryChapterFolder
+						
+						# Get the first image file in the folder and set it as cover
+						$firstImage = Get-ChildItem -LiteralPath  $GalleryChapterFolder -Recurse -File |
+							Where-Object { $_.Extension -match '\.(jpg|jpeg|png|gif|webp|avif|jxl)$' } |
+							Select-Object -First 1
+						if ($firstImage) {
+							$coverPath = Join-Path -Path $galleryMainFolder -ChildPath "cover$($firstImage.Extension)"
+							Copy-Item -LiteralPath $firstImage.FullName -Destination $coverPath -Force
+							$CoverName = "cover$($firstImage.Extension)"
+							Write-Host "Created $CoverName." -ForegroundColor Green
+						} else {
+							Write-Host "Found no image in $GalleryChapterFolder to create a cover with" -ForegroundColor Yellow
+						}
+                    }
+##########################################################################
+                    $updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE gid = $galleryId"
+                    Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+                    Write-Host "Successfully updated database for gallery: $galleryTitle" -ForegroundColor Green
+                }
+                elseif ($result -eq 'not_found') {
+                    Write-Host "Marking gallery as deleted due to 404 error: $galleryTitle" -ForegroundColor Yellow
+                    $updateQuery = "UPDATE Galleries SET deleted = 1 WHERE gid = $galleryId"
+                    Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+                }
+                else {
+                    Write-Host "Skipping ComicInfo.xml creation and database update for $galleryTitle due to previous errors." -ForegroundColor Yellow
+                }
+            }
+            catch {
+                Write-Host "Error: An error occurred while processing gallery '$($gallery.title)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+            }
+        }
+##########################################################################
+		$stopwatch_main.Stop()
+		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+    }
+    catch {
+        Write-Host "Error: An unexpected error occurred in Download-Gallery (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
+##########################################################################
+function Mark-Favorites {
+    <#
+    .SYNOPSIS
+        Scans specified directories for galleries and marks them as favorites in the SQLite database.
+    #>
+    try {
+        Test-PSSQLiteModule
+		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
+        if (-not $FavoriteDirectories) {
+            Write-Host "Warning: No favorite directories specified in config.ps1. Skipping favorite marking." -ForegroundColor Yellow
+        }
+        else {
+            foreach ($favDir in $FavoriteDirectories) {
+                Write-Host "Scanning favorite directory: $favDir" -ForegroundColor Blue
+                $infoFiles = Get-ChildItem -Path $favDir -Filter "*.json" -Recurse | Where-Object { $_.Name -ne "details.json" }
+
+                foreach ($file in $infoFiles) {
+                    try {
+                        $jsonContent = Get-Content -Path $file.FullName | ConvertFrom-Json
+                        $galleryId = $jsonContent.gid
+
+                        if ($galleryId) {
+                            $checkQuery = "SELECT 1 FROM Galleries WHERE gid = $galleryId"
+                            $exists = Invoke-SqliteQuery -DataSource $DatabasePath -Query $checkQuery
+
+                            if ($exists) {
+                                $updateQuery = "UPDATE Galleries SET favorite = 1 WHERE gid = $galleryId"
+                                Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+                                Write-Host "Gallery with ID $galleryId marked as favorite." -ForegroundColor Green
+                            }
+                            else {
+                                Write-Host "Warning: Gallery with ID $galleryId found in favorite directory but not in database. Skipping." -ForegroundColor Yellow
+                            }
+                        }
+                        else {
+                            Write-Host "Warning: .json file in '$($file.DirectoryName)' does not contain a gid. Skipping." -ForegroundColor Yellow
+                        }
+                    }
+                    catch {
+                        Write-Host "Error: An error occurred while processing file '$($file.FullName)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+                    }
+                }
+            }
+        }
+    }
+    catch {
+        Write-Host "Error: An unexpected error occurred in Mark-Favorites (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
+##########################################################################
+function Search-Database {
+    <#
+    .SYNOPSIS
+        Allows users to search the SQLite database using custom SQL queries.
+    #>
+    try {
+        Test-PSSQLiteModule
+		
+		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
+
+        Write-Host "Available columns for search: gid, token, title, title_jpn, eh_category, uploader, post_date, language, lang, filesize, filecount, favorites, rating, tags, label, downloaded, favorite, deleted" -ForegroundColor Green
+        $whereClause = Read-Host "Enter WHERE clause to search the database (e.g., language = 'Japanese' AND filecount > 50)"
+        if ([string]::IsNullOrWhiteSpace($whereClause)) {
+            Write-Host "Empty WHERE clause. Aborting search." -ForegroundColor Yellow
+            return
+        }
+
+        $query = "SELECT * FROM Galleries WHERE $whereClause"
+        Write-Host "Executing query: $query" -ForegroundColor Blue
+        $results = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
+
+        if ($results) {
+            Write-Host "`n--- Found $($results.Count) results ---" -ForegroundColor Green
+            # $results | Format-Table -AutoSize
+
+            # Example of more detailed display for gallery-like results
+            if ($results[0] -is [psobject] -and $results[0].PSObject.Properties.Name -contains "gid") {
+                Write-Host "`n--- Detailed Gallery Results ---" -ForegroundColor Green
+                foreach ($gallery in $results) {
+                    Write-Host "Gallery ID: $($gallery.gid)"
+                    Write-Host "Title: $($gallery.title)"
+                    Write-Host "Uploader: $($gallery.uploader)"
+                    $artistTag = $gallery.tags -split ', ' | Where-Object { $_ -like 'artist:*' } | Select-Object -First 1
+                    $artist = if ($artistTag) { $artistTag.Split(':')[1] } else { '' }
+                    Write-Host "Artist(s): $($artist)"
+                    Write-Host "Tags: $($gallery.tags)"
+                    Write-Host "Language: $($gallery.language)"
+                    Write-Host "Post Date: $($gallery.post_date)"
+                    Write-Host "Pages: $($gallery.filecount)"
+                    Write-Host "--------------------------------"
+                }
+            }
+        } else {
+            Write-Host "No results found for the query." -ForegroundColor Yellow
+        }
+
+		$stopwatch_main.Stop()
+		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+    }
+    catch {
+        Write-Host "Error: An unexpected error occurred in Search-Database (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
+#endregion
+##########################################################################
+
+#region Main Menu
+function Show-Menu {
+    # Clear-Host
+    Write-Host "`n============== Gallery-DL ExHentai Manager ==============" -ForegroundColor Blue
+    Write-Host "1. Fetch Gallery Metadata (Invoke-GalleryDL)" -ForegroundColor Blue
+    Write-Host "2. Import Gallery Info to DB (Import-GalleryInfo)" -ForegroundColor Blue
+    Write-Host "3. Download Galleries from DB (Download-Gallery)" -ForegroundColor Blue
+    Write-Host "4. Search Database by SQL Query" -ForegroundColor Blue
+    Write-Host "5. Mark Favorites (Mark-Favorites)" -ForegroundColor Blue
+    Write-Host "Q. Quit" -ForegroundColor Blue
+    Write-Host "============================================================" -ForegroundColor Blue
+}
+
+while ($true) {
+    Show-Menu
+    $choice = Read-Host "Please select an option"
+
+    switch ($choice) {
+        '1' { Invoke-GalleryDL }
+        '2' { Import-GalleryInfo }
+        '3' {
+            $where = Read-Host "Enter WHERE clause for download"
+            if ([string]::IsNullOrWhiteSpace($where)) {
+				Write-Host "Empty WHERE clause!" -ForegroundColor Red
+            } else {
+				Download-Gallery -WhereClause $where
+			}
+            
+        }
+        '4' { Search-Database }
+        '5' { Mark-Favorites }
+        'q' { return }
+    }
+	[console]::beep()
+    Pause
+}
+#endregion
+##########################################################################

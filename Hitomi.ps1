@@ -116,7 +116,7 @@ function New-DetailsJson {
             author = $Gallery.artist
             description = $description
             genre = $genreArray
-            status = 2
+            status = "2"
             "_status values" = @("0 = Unknown", "1 = Ongoing", "2 = Completed", "3 = Licensed")
         } | ConvertTo-Json -Depth 3
         [System.IO.File]::WriteAllText($detailsJsonPath, $detailsJsonContent, [System.Text.Encoding]::UTF8)
@@ -300,11 +300,11 @@ function Invoke-GalleryDL {
                 $dateFilter = "$($date.Year), $($date.Month), $($date.Day), $($date.Hour), $($date.Minute), $($date.Second)"
             }
 			
-            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""{artist!S or group!S}""]' --filter 'datetime($dateFilter) <= date or terminate()' "
+            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --filter 'datetime($dateFilter) <= date or terminate()' "
             if ($CreateMetadataJson) {
                 $command += "--write-info-json "
                 $command += "-P 'metadata@post' "
-                $command += "-O 'filename='({gallery_id}) {title}.json'' "
+                $command += "-O 'filename=({gallery_id}) {title}.json' "
             }
             $command += "--no-download `"$URL`""
 			
