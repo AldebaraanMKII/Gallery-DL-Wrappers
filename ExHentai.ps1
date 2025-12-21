@@ -397,46 +397,6 @@ function Download-Gallery {
                 $artists = $gallery.artists
 
                 #region Path and Filename Resolution
-                $directoryComponents = $DirectoryVariable.Split('/', [System.StringSplitOptions]::RemoveEmptyEntries)
-                $gdlDirectoryComponents = @()
-                foreach ($component in $directoryComponents) {
-                    $tempComponent = $component
-                    $tempComponent = $tempComponent -replace '%artists%', $artists
-                    $tempComponent = $tempComponent -replace '%post_date_yyyy-MM-dd%', '{date:%Y-%m-%d}'
-                    $dbColumns = "gid", "token", "title", "title_jpn", "eh_category", "uploader", "post_date", "language", "lang", "filecount", "label", "artists"
-                    foreach ($col in $dbColumns) {
-                        $tempComponent = $tempComponent -replace "%$col%", "{${col}}"
-                    }
-                    $gdlDirectoryComponents += "`"$tempComponent`""
-                }
-                
-                $finalGdlDirectoryFormat = "[$($gdlDirectoryComponents -join ',')]"
-                if ($TachiyomiCompatibility) {
-                    $chapterGdlDirectoryComponents = $gdlDirectoryComponents + '"Chapter"'
-                    $finalGdlDirectoryFormat = "[$($chapterGdlDirectoryComponents -join ',')]"
-                }
-
-                $gdlFilenameFormat = $FilenameVariable
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%artists%', $artists
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%post_date_yyyy-MM-dd%', '{date:%Y-%m-%d}'
-                foreach ($col in $dbColumns) {
-                    $gdlFilenameFormat = $gdlFilenameFormat -replace "%$col%", "{${col}}"
-                }
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num}'
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
-                
-                $gdlMetadataFilenameFormat = $MetadataFilenameVariable
-                $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%artists%', $artists
-                $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%post_date_yyyy-MM-dd%', '{date:%Y-%m-%d}'
-                foreach ($col in $dbColumns) {
-                    $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace "%$col%", "{${col}}"
-                }
-                $gdlMetadataFilenameFormat += ".json"
-
-                # Replace %unix_timestamp% with actual value
-                $unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%unix_timestamp%', $unixTimestamp
-
                 $psResolvedDirectory = $DirectoryVariable
                 $psResolvedDirectory = $psResolvedDirectory -replace '%artists%', $artists
                 
@@ -453,28 +413,65 @@ function Download-Gallery {
                         $psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $prop.Value
                     }
                 }
-
-                # Replace %unix_timestamp% with actual value
                 $unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
                 $psResolvedDirectory = $psResolvedDirectory -replace '%unix_timestamp%', $unixTimestamp
-
+                
                 $invalidPathChars = [System.IO.Path]::GetInvalidPathChars()
                 $invalidFileNameChars = [System.IO.Path]::GetInvalidFileNameChars()
                 $allInvalidChars = ($invalidPathChars + $invalidFileNameChars | Where-Object { $_ -ne '/' -and $_ -ne '\' } | Select-Object -Unique) -join ''
                 $regex = "[$([regex]::Escape($allInvalidChars))]"
                 $sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
-                
+
                 $galleryMainFolder = Join-Path -Path $DownloadPath -ChildPath $sanitizedDirectoryName
                 $galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
+
+                $gdlFilenameFormat = $FilenameVariable
+                foreach ($prop in $gallery.PSObject.Properties) {
+                    if ($prop.Name -eq 'post_date') {
+                        $match = [regex]::Match($gdlFilenameFormat, '%post_date_([^%]+)%')
+                        if ($match.Success) {
+                            $dateFormat = $match.Groups[1].Value
+                            $formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
+                            $gdlFilenameFormat = $gdlFilenameFormat -replace $match.Value, $formattedDate
+                        }
+                    } else {
+                        $placeholder = "%$($prop.Name)%"
+                        $gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $prop.Value
+                    }
+                }
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%artists%', $artists
+                $unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%unix_timestamp%', $unixTimestamp
+                
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num}'
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
+
+                $gdlMetadataFilenameFormat = $MetadataFilenameVariable
+                $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%artists%', $artists
+                foreach ($prop in $gallery.PSObject.Properties) {
+                    if ($prop.Name -eq 'post_date') {
+                        $match = [regex]::Match($gdlMetadataFilenameFormat, '%post_date_([^%]+)%')
+                        if ($match.Success) {
+                            $dateFormat = $match.Groups[1].Value
+                            $formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
+                            $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $match.Value, $formattedDate
+                        }
+                    } else {
+                        $placeholder = "%$($prop.Name)%"
+                        $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $prop.Value
+                    }
+                }
+                $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%id%', $gallery.gid
+                $gdlMetadataFilenameFormat += ".json"
 
                 #endregion
 ##########################################################################
                 $gdlArgs = @(
                     "--config", $AbsoluteConfigPath,
                     "-o", "cache.file=$AbsoluteCachePath",
-                    "-d", $DownloadPath,
-                    "-o", "directory=$finalGdlDirectoryFormat",
-                    "-f", $gdlFilenameFormat
+                    "-d", $galleryChapterFolder,
+                    "-f", $gdlFilenameFormat,
+                    "-o", "directory=."
                 )
                 if ($CreateMetadataJson) {
                     $gdlArgs += "--write-info-json"
