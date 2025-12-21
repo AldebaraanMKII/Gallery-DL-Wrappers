@@ -33,11 +33,10 @@ function New-ComicInfoXml {
         $summaryLines += "Language: $($Gallery.language)"
         $root.AppendChild($xml.CreateElement("Summary")).InnerText = $summaryLines -join "`n"
 		
-		$artistTag = $Gallery.tags | Where-Object { $_ -like 'artist:*' } | Select-Object -First 1
-        $artist = if ($artistTag) { $artistTag.Split(':')[1] } else { '' }
+		$artists = $Gallery.artists
 		
-        $root.AppendChild($xml.CreateElement("Writer")).InnerText = $artist
-        $root.AppendChild($xml.CreateElement("Penciller")).InnerText = $artist
+        $root.AppendChild($xml.CreateElement("Writer")).InnerText = $artists
+        $root.AppendChild($xml.CreateElement("Penciller")).InnerText = $artists
         $root.AppendChild($xml.CreateElement("Translator")).InnerText = $Gallery.language
         $root.AppendChild($xml.CreateElement("Genre")).InnerText = ($Gallery.tags -join ', ')
         $root.AppendChild($xml.CreateElement("Web")).InnerText = "https://exhentai.org/g/$($Gallery.gid)/$($Gallery.token)/"
@@ -85,12 +84,11 @@ function New-DetailsJson {
         $descriptionLines += "Language: $($Gallery.language)"
         $description = $descriptionLines -join "`n"
 
-		$artistTag = $Gallery.tags | Where-Object { $_ -like 'artist:*' } | Select-Object -First 1
-        $artist = if ($artistTag) { $artistTag.Split(':')[1] } else { '' }
+        $artists = $Gallery.artists
 
         $detailsJsonContent = @{
             title = $Gallery.title
-            author = $artist
+            author = $artists
             description = $description
             genre = $Gallery.tags
             status = "2"
@@ -183,17 +181,26 @@ function Add-Metadata-To-Database {
                 Write-Host "Gallery with ID $($jsonContent.gid) already exists in the database. Skipping." -ForegroundColor Yellow
                 continue
             }
-            $fixed_Title = $jsonContent.title -replace "'", "''"
+            
+            $ai_generated = 0
+            if ($jsonContent.title -like '*[AI Generated]*') {
+                $ai_generated = 1
+            }
+
+            $sanitized_title = $jsonContent.title -replace '\[.*?\]', '' -replace '\(.*?\)', '' -replace "'", "''"
             $fixed_TitleJPN = $jsonContent.title_jpn -replace "'", "''"
+            $artists = ($jsonContent.tags | Where-Object { $_ -like 'artist:*' } | ForEach-Object { ($_ -split ':', 2)[1] }) -join ', '
+            $fixed_artists = $artists -replace "'", "''"
             $fixed_tags = ($jsonContent.tags | ForEach-Object { $_ -replace "'", "''" }) -join ', '
 			
             $insertData = @{
                 gid = $jsonContent.gid
                 token = $jsonContent.token
-                title = $fixed_Title
-                title_jpn = $fixed_TitleJPN
+                title = $sanitized_title.Trim()
+                title_jpn = $fixed_TitleJPN.Trim()
                 eh_category = $jsonContent.eh_category
                 uploader = $jsonContent.uploader
+                artist = $fixed_artists
                 post_date = $jsonContent.date
                 language = $jsonContent.language
                 lang = $jsonContent.lang
@@ -201,6 +208,7 @@ function Add-Metadata-To-Database {
                 filecount = [int]$jsonContent.filecount
                 tags = $fixed_tags
                 label = $DirectoryLabel
+                ai_generated = $ai_generated
             }
             $columns = $insertData.Keys -join ', '
             $values = ($insertData.GetEnumerator() | ForEach-Object {
@@ -240,6 +248,7 @@ function Invoke-GalleryDL {
                 title_jpn TEXT,
                 eh_category TEXT,
                 uploader TEXT,
+                artists TEXT,
                 post_date TEXT,
                 language TEXT,
                 lang TEXT,
@@ -249,7 +258,8 @@ function Invoke-GalleryDL {
                 label TEXT,
                 downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
                 favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
-                deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
+                deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1)),
+                ai_generated INTEGER DEFAULT 0 CHECK (ai_generated IN (0,1))
             );"
             Invoke-SqliteQuery -DataSource $DatabasePath -Query $createTableQuery
             Write-Host "Database created at: $DatabasePath" -ForegroundColor Green
@@ -365,7 +375,7 @@ function Download-Gallery {
 
 		
         if (-not ($WhereClause)) {
-			Write-Host "Available columns for query: gid, token, title, title_jpn, eh_category, uploader, post_date, language, lang, filesize, filecount, favorites, rating, tags, label, downloaded, favorite, deleted" -ForegroundColor Green
+			Write-Host "Available columns for query: gid, token, title, title_jpn, eh_category, uploader, artists, post_date, language, lang, filesize, filecount, tags, label, downloaded, favorite, deleted, ai_generated" -ForegroundColor Green
 			
             $WhereClause = Read-Host "Enter WHERE clause for download"
         }
@@ -382,17 +392,16 @@ function Download-Gallery {
 
                 Write-Host "Processing gallery: $galleryTitle" -ForegroundColor Blue
                 
-                $artistTag = $gallery.tags -split ', ' | Where-Object { $_ -like 'artist:*' } | Select-Object -First 1
-                $artist = if ($artistTag) { $artistTag.Split(':')[1] } else { $gallery.uploader }
+                $artists = $gallery.artists
 
                 #region Path and Filename Resolution
                 $directoryComponents = $DirectoryVariable.Split('/', [System.StringSplitOptions]::RemoveEmptyEntries)
                 $gdlDirectoryComponents = @()
                 foreach ($component in $directoryComponents) {
                     $tempComponent = $component
-                    $tempComponent = $tempComponent -replace '%artist%', $artist
+                    $tempComponent = $tempComponent -replace '%artists%', $artists
                     $tempComponent = $tempComponent -replace '%post_date_yyyy-MM-dd%', '{date:%Y-%m-%d}'
-                    $dbColumns = "gid", "token", "title", "title_jpn", "eh_category", "uploader", "post_date", "language", "lang", "filecount", "label"
+                    $dbColumns = "gid", "token", "title", "title_jpn", "eh_category", "uploader", "post_date", "language", "lang", "filecount", "label", "artists"
                     foreach ($col in $dbColumns) {
                         $tempComponent = $tempComponent -replace "%$col%", "{${col}}"
                     }
@@ -406,7 +415,7 @@ function Download-Gallery {
                 }
 
                 $gdlFilenameFormat = $FilenameVariable
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%artist%', $artist
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%artists%', $artists
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%post_date_yyyy-MM-dd%', '{date:%Y-%m-%d}'
                 foreach ($col in $dbColumns) {
                     $gdlFilenameFormat = $gdlFilenameFormat -replace "%$col%", "{${col}}"
@@ -420,7 +429,7 @@ function Download-Gallery {
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%unix_timestamp%', $unixTimestamp
 
                 $psResolvedDirectory = $DirectoryVariable
-                $psResolvedDirectory = $psResolvedDirectory -replace '%artist%', $artist
+                $psResolvedDirectory = $psResolvedDirectory -replace '%artists%', $artists
                 
                 foreach ($prop in $gallery.PSObject.Properties) {
                     if ($prop.Name -eq 'post_date') {
@@ -575,41 +584,38 @@ function Search-Database {
     try {
         Test-PSSQLiteModule
 		
-		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
-
-        Write-Host "Available columns for search: gid, token, title, title_jpn, eh_category, uploader, post_date, language, lang, filesize, filecount, favorites, rating, tags, label, downloaded, favorite, deleted" -ForegroundColor Green
-        $whereClause = Read-Host "Enter WHERE clause to search the database (e.g., language = 'Japanese' AND filecount > 50)"
-        if ([string]::IsNullOrWhiteSpace($whereClause)) {
-            Write-Host "Empty WHERE clause. Aborting search." -ForegroundColor Yellow
-            return
-        }
-
-        $query = "SELECT * FROM Galleries WHERE $whereClause"
-        Write-Host "Executing query: $query" -ForegroundColor Blue
-        $results = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
-
-        if ($results) {
-            Write-Host "`n--- Found $($results.Count) results ---" -ForegroundColor Green
-            # $results | Format-Table -AutoSize
-
-            # Example of more detailed display for gallery-like results
-            if ($results[0] -is [psobject] -and $results[0].PSObject.Properties.Name -contains "gid") {
-                Write-Host "`n--- Detailed Gallery Results ---" -ForegroundColor Green
-                foreach ($gallery in $results) {
-                    Write-Host "Gallery ID: $($gallery.gid)"
-                    Write-Host "Title: $($gallery.title)"
-                    Write-Host "Uploader: $($gallery.uploader)"
-                    $artistTag = $gallery.tags -split ', ' | Where-Object { $_ -like 'artist:*' } | Select-Object -First 1
-                    $artist = if ($artistTag) { $artistTag.Split(':')[1] } else { '' }
-                    Write-Host "Artist(s): $($artist)"
-                    Write-Host "Tags: $($gallery.tags)"
-                    Write-Host "Language: $($gallery.language)"
-                    Write-Host "Post Date: $($gallery.post_date)"
-                    Write-Host "Pages: $($gallery.filecount)"
-                    Write-Host "--------------------------------"
-                }
-            }
-        } else {
+		        $stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
+		
+		        Write-Host "Available columns for search: gid, token, title, title_jpn, eh_category, uploader, artists, post_date, language, lang, filesize, filecount, tags, label, downloaded, favorite, deleted, ai_generated" -ForegroundColor Green
+		        $whereClause = Read-Host "Enter WHERE clause to search the database (e.g., language = 'Japanese' AND filecount > 50)"
+		        if ([string]::IsNullOrWhiteSpace($whereClause)) {
+		            Write-Host "Empty WHERE clause. Aborting search." -ForegroundColor Yellow
+		            return
+		        }
+		
+		        $query = "SELECT * FROM Galleries WHERE $whereClause"
+		        Write-Host "Executing query: $query" -ForegroundColor Blue
+		        $results = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
+		
+		        if ($results) {
+		            Write-Host "`n--- Found $($results.Count) results ---" -ForegroundColor Green
+		            # $results | Format-Table -AutoSize
+		
+		            # Example of more detailed display for gallery-like results
+		            if ($results[0] -is [psobject] -and $results[0].PSObject.Properties.Name -contains "gid") {
+		                Write-Host "`n--- Detailed Gallery Results ---" -ForegroundColor Green
+		                foreach ($gallery in $results) {
+		                    Write-Host "Gallery ID: $($gallery.gid)"
+		                    Write-Host "Title: $($gallery.title)"
+		                    Write-Host "Uploader: $($gallery.uploader)"
+		                    Write-Host "Artist(s): $($gallery.artists)"
+		                    Write-Host "Tags: $($gallery.tags)"
+		                    Write-Host "Language: $($gallery.language)"
+		                    Write-Host "Post Date: $($gallery.post_date)"
+		                    Write-Host "Pages: $($gallery.filecount)"
+		                    Write-Host "--------------------------------"
+		                }
+		            }        } else {
             Write-Host "No results found for the query." -ForegroundColor Yellow
         }
 
