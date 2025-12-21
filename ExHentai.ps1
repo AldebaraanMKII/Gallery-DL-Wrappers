@@ -38,7 +38,14 @@ function New-ComicInfoXml {
         $root.AppendChild($xml.CreateElement("Writer")).InnerText = $artists
         $root.AppendChild($xml.CreateElement("Penciller")).InnerText = $artists
         $root.AppendChild($xml.CreateElement("Translator")).InnerText = $Gallery.language
-        $root.AppendChild($xml.CreateElement("Genre")).InnerText = ($Gallery.tags -join ', ')
+        
+        $tags = $Gallery.tags
+        if ($tags -is [string]) {
+            $tags = $tags.Split(',') | ForEach-Object { $_.Trim() }
+        }
+        $cleanedTags = $tags | ForEach-Object { $_ -replace '^.+?[:：]', '' }
+        $root.AppendChild($xml.CreateElement("Genre")).InnerText = ($cleanedTags -join ', ')
+
         $root.AppendChild($xml.CreateElement("Web")).InnerText = "https://exhentai.org/g/$($Gallery.gid)/$($Gallery.token)/"
         
         $tyNamespace = "http://www.w3.org/2001/XMLSchema"
@@ -50,10 +57,12 @@ function New-ComicInfoXml {
         $categories.InnerText = "exhentai"
         $root.AppendChild($categories)
 
-        $date = [datetime]::ParseExact($Gallery.date, "yyyy-MM-dd HH:mm:ss", $null)
-        $root.AppendChild($xml.CreateElement("Day")).InnerText = $date.Day
-        $root.AppendChild($xml.CreateElement("Month")).InnerText = $date.Month
-        $root.AppendChild($xml.CreateElement("Year")).InnerText = $date.Year
+        if (-not [string]::IsNullOrWhiteSpace($Gallery.date)) {
+            $date = [datetime]::ParseExact($Gallery.date, "yyyy-MM-dd HH:mm:ss", $null)
+            $root.AppendChild($xml.CreateElement("Day")).InnerText = $date.Day
+            $root.AppendChild($xml.CreateElement("Month")).InnerText = $date.Month
+            $root.AppendChild($xml.CreateElement("Year")).InnerText = $date.Year
+        }
 
         $xml.Save($comicInfoPath)
         Write-Host "Successfully created ComicInfo.xml for gallery: $($Gallery.title)" -ForegroundColor Green
@@ -86,11 +95,17 @@ function New-DetailsJson {
 
         $artists = $Gallery.artists
 
+        $tags = $Gallery.tags
+        if ($tags -is [string]) {
+            $tags = $tags.Split(',') | ForEach-Object { $_.Trim() }
+        }
+        $cleanedTags = $tags | ForEach-Object { $_ -replace '^.+?[:：]', '' }
+
         $detailsJsonContent = @{
             title = $Gallery.title
             author = $artists
             description = $description
-            genre = $Gallery.tags
+            genre = ($cleanedTags -join ', ')
             status = "2"
             "_status values" = @("0 = Unknown", "1 = Ongoing", "2 = Completed", "3 = Licensed")
         } | ConvertTo-Json -Depth 3
