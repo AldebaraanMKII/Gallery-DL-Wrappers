@@ -283,7 +283,7 @@ function Invoke-PostDL {
                 $command += "-P 'metadata@post' "
                 $command += "-O 'filename=[{user['name']}] ({id}) {title}.json' "
             }
-            $command += "--no-download `"$URL`""
+            $command += "--no-download --range 0 `"$URL`""
 			Write-Host "Executing command: $command" -ForegroundColor Blue
 			
             Invoke-Expression -Command $command *>&1
@@ -448,7 +448,25 @@ function Download-Post {
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num}'
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%number%', '{number}'
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%page_count%', '{page_count}'
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'                #endregion
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
+                
+                $gdlMetadataFilenameFormat = $MetadataFilenameVariable
+                foreach ($prop in $post.PSObject.Properties) {
+                    if ($prop.Name -eq 'date') {
+                        $match = [regex]::Match($gdlMetadataFilenameFormat, '%date_([^%]+)%')
+                        if ($match.Success) {
+                            $dateFormat = $match.Groups[1].Value
+                            $formattedDate = (Get-Date $post.date).ToString($dateFormat)
+                            $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $match.Value, $formattedDate
+                        }
+                    } else {
+                        $placeholder = "%$($prop.Name)%"
+                        $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $prop.Value
+                    }
+                }
+                $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%id%', $post.post_id
+                $gdlMetadataFilenameFormat += ".json"
+                #endregion
 ##########################################################################
                 $gdlArgs = @(
                     "--config", $AbsoluteConfigPath,
@@ -460,7 +478,7 @@ function Download-Post {
                 if ($CreateMetadataJson) {
                     $gdlArgs += "--write-info-json"
                     $gdlArgs += "-P", "metadata@post"
-                    $gdlArgs += "-O", "filename=[{user['name']}] ({id}) {title}.json"
+                    $gdlArgs += "-O", "filename=$gdlMetadataFilenameFormat"
                 }
 				
 				$gdlArgs += $postUrl

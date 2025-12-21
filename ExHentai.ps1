@@ -191,7 +191,7 @@ function Add-Metadata-To-Database {
             $fixed_TitleJPN = $jsonContent.title_jpn -replace "'", "''"
             $artists = ($jsonContent.tags | Where-Object { $_ -like 'artist:*' } | ForEach-Object { ($_ -split ':', 2)[1] }) -join ', '
             $fixed_artists = $artists -replace "'", "''"
-            $fixed_tags = ($jsonContent.tags | ForEach-Object { $_ -replace "'", "''" }) -join ', '
+            $fixed_tags = ($jsonContent.tags | Where-Object {$_ -notlike 'artist:*' -and $_ -notlike 'language:*' } | ForEach-Object { $_ -replace "'", "''" }) -join ', '
 			
             $insertData = @{
                 gid = $jsonContent.gid
@@ -288,7 +288,7 @@ function Invoke-GalleryDL {
                 $command += "-P 'metadata@post' "
                 $command += "-O 'filename=({gid}) {title}.json' "
             }
-            $command += "--no-download `"$URL`""
+            $command += "--no-download --range 0 `"$URL`""
 			
             Write-Host "Executing command: $command" -ForegroundColor Blue
             Invoke-Expression -Command $command *>&1
@@ -425,6 +425,13 @@ function Download-Gallery {
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num}'
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
                 
+                $gdlMetadataFilenameFormat = $MetadataFilenameVariable
+                $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%artists%', $artists
+                $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%post_date_yyyy-MM-dd%', '{date:%Y-%m-%d}'
+                foreach ($col in $dbColumns) {
+                    $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace "%$col%", "{${col}}"
+                }
+                $gdlMetadataFilenameFormat += ".json"
 
                 # Replace %unix_timestamp% with actual value
                 $unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
@@ -472,7 +479,7 @@ function Download-Gallery {
                 if ($CreateMetadataJson) {
                     $gdlArgs += "--write-info-json"
                     $gdlArgs += "-P", "metadata@post"
-                    $gdlArgs += "-O", "filename=({gid}) {title}.json"
+                    $gdlArgs += "-O", "filename=$gdlMetadataFilenameFormat"
                 }
 				
                 $gdlArgs += $galleryUrl

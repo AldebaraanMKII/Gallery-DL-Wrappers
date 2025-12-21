@@ -208,11 +208,12 @@ function Add-Metadata-To-Database {
             }
             $fixed_Title = $jsonContent.title -replace "'", "''"
             $fixed_TitleJPN = $jsonContent.title_jpn -replace "'", "''"
-            $fixed_tags = $jsonContent.tags -replace "'", "''"
-            $fixed_artist = $jsonContent.artist -replace "'", "''"
-            $fixed_group_name = $jsonContent.group -replace "'", "''"
-            $fixed_parody = $jsonContent.parody -replace "'", "''"
-            $fixed_characters = $jsonContent.characters -replace "'", "''"
+           
+            $fixed_tags = ($jsonContent.tags | ForEach-Object { $_ -replace "'", "''" }) -join ', '
+            $fixed_artist = ($jsonContent.artist | ForEach-Object { $_ -replace "'", "''" }) -join ', '
+            $fixed_group_name = ($jsonContent.group | ForEach-Object { $_ -replace "'", "''" }) -join ', '
+            $fixed_parody = ($jsonContent.parody | ForEach-Object { $_ -replace "'", "''" }) -join ', '
+            $fixed_characters = ($jsonContent.characters | ForEach-Object { $_ -replace "'", "''" }) -join ', '
             $FixedDirectoryLabel = $DirectoryLabel -replace "'", "''"
 			
             $insertData = @{
@@ -224,10 +225,10 @@ function Add-Metadata-To-Database {
                 lang = $jsonContent.lang
                 post_date = $jsonContent.date
                 tags = $fixed_tags -join ', '
-                artist = $fixed_artist -join ', '
-                group_name = $fixed_group_name -join ', '
-                parody = $fixed_parody -join ', '
-                characters = $fixed_characters -join ', '
+                artist = $fixed_artist
+                group_name = $fixed_group_name
+                parody = $fixed_parody
+                characters = $fixed_characters
                 count = [int]$jsonContent.count
                 label = $FixedDirectoryLabel
             }
@@ -308,7 +309,7 @@ function Invoke-GalleryDL {
                 $command += "-P 'metadata@post' "
                 $command += "-O 'filename=({gallery_id}) {title}.json' "
             }
-            $command += "--no-download `"$URL`""
+            $command += "--no-download --range 0 `"$URL`""
 			
             Write-Host "Executing command: $command" -ForegroundColor Blue
             Invoke-Expression -Command $command *>&1
@@ -442,9 +443,15 @@ function Download-Gallery {
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%post_date_yyyy-MM-dd%', '{date:%Y-%m-%d}'
                 foreach ($col in $dbColumns) {
                     $gdlFilenameFormat = $gdlFilenameFormat -replace "%$col%", "{${col}}"
-$gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num}'
-$gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
+                
+                $gdlMetadataFilenameFormat = $MetadataFilenameVariable
+                $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%Group_else_Artist%', $groupOrArtistValue
+                $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%post_date_yyyy-MM-dd%', '{date:%Y-%m-%d}'
+                foreach ($col in $dbColumns) {
+                    $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace "%$col%", "{${col}}"
                 }
+                $gdlMetadataFilenameFormat += ".json"
 
                 # Replace %unix_timestamp% with actual value
                 $unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
@@ -494,7 +501,7 @@ $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
                 if ($CreateMetadataJson) {
                     $gdlArgs += "--write-info-json"
                     $gdlArgs += "-P", "metadata@post"
-                    $gdlArgs += "-O", "filename=({gallery_id}) {title}.json"
+                    $gdlArgs += "-O", "filename=$gdlMetadataFilenameFormat"
                 }
 				
 				$gdlArgs += $galleryUrl
