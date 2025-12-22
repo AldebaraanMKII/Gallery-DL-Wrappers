@@ -306,8 +306,10 @@ function Invoke-GalleryDL {
             }
             $command += "--no-download --range 0 `"$URL`""
 			
-            Write-Host "Executing command: $command" -ForegroundColor Blue
-            Invoke-Expression -Command $command *>&1
+            Write-Host "`nExecuting command: $command" -ForegroundColor Blue
+            # Invoke-Expression -Command $command *>&1
+            Invoke-Expression -Command $command
+			
             $result = 'success'
 
             if ($result -eq 'success') {
