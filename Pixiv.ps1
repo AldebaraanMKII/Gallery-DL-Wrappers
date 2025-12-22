@@ -281,9 +281,10 @@ function Invoke-PostDL {
             if ($CreateMetadataJson) {
                 $command += "--write-info-json "
                 $command += "-P 'metadata@post' "
-                $command += "-O 'filename=[{user['name']}] ({id}) {title}.json' "
+                $command += "-O filename='[{user['name']}] ({id}) {title}.json' "
             }
-            $command += "--no-download --range 0 `"$URL`""
+			
+            $command += "--no-download `"$URL`""
 			Write-Host "Executing command: $command" -ForegroundColor Blue
 			
             Invoke-Expression -Command $command *>&1
