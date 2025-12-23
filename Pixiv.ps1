@@ -447,7 +447,7 @@ function Download-Post {
 
                 # Second, convert any remaining script-specific placeholders to gallery-dl format
                 # This is mainly for numbering placeholders that gallery-dl must handle
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num+1}'
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num:A+1}'
                 # $gdlFilenameFormat = $gdlFilenameFormat -replace '%page_count%', '{page_count}'
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%page_count%', $post.page_count
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
