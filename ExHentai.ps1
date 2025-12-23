@@ -298,6 +298,26 @@ function Invoke-GalleryDL {
                 $dateFilter = "$($date.Year), $($date.Month), $($date.Day), $($date.Hour), $($date.Minute), $($date.Second)"
             }
 			
+			$MetadataTempPath = Join-Path -Path $DownloadPath -ChildPath (Join-Path "MetadataTemp" $Label)
+			if (Test-Path -Path $MetadataTempPath) {
+				$jsonFiles = Get-ChildItem -Path $MetadataTempPath -Filter "*.json" -File
+				if ($jsonFiles) {
+					$minGid = $null
+					foreach ($file in $jsonFiles) {
+						if ($file.BaseName -match '\((\d+)\)') {
+							$gid = [int]$Matches[1]
+							if ($null -eq $minGid -or $gid -lt $minGid) {
+								$minGid = $gid
+							}
+						}
+					}
+					if ($null -ne $minGid) {
+						$URL += "&next=$minGid"
+						Write-Host "Resuming with gallery ID: $minGid" -ForegroundColor Yellow
+					}
+				}
+			}
+
             $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o cache.file=`"$AbsoluteCachePath`" -o extractor.exhentai.cookies=`"$AbsoluteCookiePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --filter 'datetime($dateFilter) <= date or terminate()' "
             if ($CreateMetadataJson) {
                 $command += "--write-info-json "
