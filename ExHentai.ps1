@@ -194,6 +194,30 @@ function Convert-BytesToReadableSize {
         "{0:N0} Bytes" -f $Bytes
     }
 }
+##########################################################################
+function Process-ExHentaiTag {
+    param(
+        [Parameter(Mandatory=$true)]
+        [string]$Tag
+    )
+    $processedTag = $Tag.Trim()
+
+    # Handle gender tags
+    if ($processedTag.StartsWith("female:", [System.StringComparison]::OrdinalIgnoreCase)) {
+        return ($processedTag -replace "^female:", "") + " ♀"
+    } elseif ($processedTag.StartsWith("male:", [System.StringComparison]::OrdinalIgnoreCase)) {
+        return ($processedTag -replace "^male:", "") + " ♂"
+    }
+    
+    # Handle other prefixes
+    if ($processedTag.StartsWith("mixed:", [System.StringComparison]::OrdinalIgnoreCase)) {
+        return $processedTag -replace "^mixed:", ""
+    } elseif ($processedTag.StartsWith("other:", [System.StringComparison]::OrdinalIgnoreCase)) {
+        return $processedTag -replace "^other:", ""
+    }
+
+    return $processedTag
+}
 
 ##########################################################################
 function Add-Metadata-To-Database {
@@ -227,7 +251,7 @@ function Add-Metadata-To-Database {
             $fixed_TitleJPN = $jsonContent.title_jpn -replace "'", "''"
             $artists = ($jsonContent.tags | Where-Object { $_ -like 'artist:*' } | ForEach-Object { ($_ -split ':', 2)[1] }) -join ', '
             $fixed_artists = $artists -replace "'", "''"
-            $fixed_tags = ($jsonContent.tags | Where-Object {$_ -notlike 'artist:*' -and $_ -notlike 'language:*' } | ForEach-Object { $_ -replace "'", "''" }) -join ', '
+            $fixed_tags = ($jsonContent.tags | Where-Object {$_ -notlike 'artist:*' -and $_ -notlike 'language:*' } | ForEach-Object { Process-ExHentaiTag $_ } | ForEach-Object { $_ -replace "'", "''" }) -join ', '
 			
             $insertData = @{
                 gid = $jsonContent.gid
@@ -651,7 +675,6 @@ function Search-Database {
 		
 		        $stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 		
-		        Write-Host "Available columns for search: gid, token, title, title_jpn, eh_category, uploader, artists, post_date, language, lang, filesize, filecount, tags, label, downloaded, favorite, deleted, ai_generated" -ForegroundColor Green
 		        $whereClause = Read-Host "Enter WHERE clause to search the database (e.g., language = 'Japanese' AND filecount > 50)"
 		        if ([string]::IsNullOrWhiteSpace($whereClause)) {
 		            Write-Host "Empty WHERE clause. Aborting search." -ForegroundColor Yellow
