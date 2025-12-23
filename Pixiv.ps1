@@ -87,7 +87,7 @@ function New-DetailsJson {
             status = 2
             "_status values" = @("0 = Unknown", "1 = Ongoing", "2 = Completed", "3 = Licensed")
         } | ConvertTo-Json -Depth 3
-        [System.IO.File]::WriteAllText($detailsJsonPath, $detailsJsonContent, [System.Text.Encoding]::UTF8)
+        [System.IO.File]::WriteAllText($detailsJsonPath, $detailsJsonContent, [System.Text.UTF8Encoding]::new($false))
 
         Write-Host "Successfully created details.json for post: $($Post.title)" -ForegroundColor Green
     }
@@ -447,7 +447,7 @@ function Download-Post {
 
                 # Second, convert any remaining script-specific placeholders to gallery-dl format
                 # This is mainly for numbering placeholders that gallery-dl must handle
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num}'
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num+1}'
                 # $gdlFilenameFormat = $gdlFilenameFormat -replace '%page_count%', '{page_count}'
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%page_count%', $post.page_count
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'

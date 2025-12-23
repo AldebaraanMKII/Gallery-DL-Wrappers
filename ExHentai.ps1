@@ -110,7 +110,7 @@ function New-DetailsJson {
             status = "2"
             "_status values" = @("0 = Unknown", "1 = Ongoing", "2 = Completed", "3 = Licensed")
         } | ConvertTo-Json -Depth 3
-        [System.IO.File]::WriteAllText($detailsJsonPath, $detailsJsonContent, [System.Text.Encoding]::UTF8)
+        [System.IO.File]::WriteAllText($detailsJsonPath, $detailsJsonContent, [System.Text.UTF8Encoding]::new($false))
 
         Write-Host "Successfully created details.json for gallery: $($Gallery.title)" -ForegroundColor Green
     }
