@@ -81,7 +81,7 @@ function New-DetailsJson {
         $detailsJsonPath = Join-Path -Path $GalleryMainFolder -ChildPath "details.json"
         $detailsJsonContent = @{
             title = $Post.title
-            author = $Post.user_name
+            artist = $Post.user_name
             description = $Post.caption
             genre = $Post.tags -split ', '
             status = 2

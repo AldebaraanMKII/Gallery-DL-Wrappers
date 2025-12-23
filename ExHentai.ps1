@@ -104,7 +104,7 @@ function New-DetailsJson {
 
         $detailsJsonContent = @{
             title = $Gallery.title
-            author = $artists
+            artist = $artists
             description = $description
             genre = ($cleanedTags -join ', ')
             status = "2"

@@ -113,7 +113,7 @@ function New-DetailsJson {
         
         $detailsJsonContent = @{
             title = $Gallery.title
-            author = $Gallery.artist
+            artist = $Gallery.artist
             description = $description
             genre = $genreArray
             status = "2"
