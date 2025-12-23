@@ -451,7 +451,7 @@ function Download-Post {
                 # $gdlFilenameFormat = $gdlFilenameFormat -replace '%page_count%', '{page_count}'
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%page_count%', $post.page_count
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
-                
+##########################################################################
                 $gdlMetadataFilenameFormat = $MetadataFilenameVariable
                 foreach ($prop in $post.PSObject.Properties) {
                     if ($prop.Name -eq 'date') {

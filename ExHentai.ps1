@@ -556,7 +556,7 @@ function Download-Gallery {
                 
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num}'
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
-
+##########################################################################
                 $gdlMetadataFilenameFormat = $MetadataFilenameVariable
                 $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%artists%', $artists
                 foreach ($prop in $gallery.PSObject.Properties) {
