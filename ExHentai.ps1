@@ -30,6 +30,12 @@ function New-ComicInfoXml {
         if (-not [string]::IsNullOrWhiteSpace($Gallery.eh_category)) {
             $summaryLines += "Category: $($Gallery.eh_category)"
         }
+        if (-not [string]::IsNullOrWhiteSpace($Gallery.parody)) {
+            $summaryLines += "Parody: $($Gallery.parody)"
+        }
+        if (-not [string]::IsNullOrWhiteSpace($Gallery.characters)) {
+            $summaryLines += "Characters: $($Gallery.characters)"
+        }
         $summaryLines += "Pages: $($Gallery.filecount)"
         $summaryLines += "Language: $($Gallery.language)"
         $root.AppendChild($xml.CreateElement("Summary")).InnerText = $summaryLines -join "`n"
@@ -90,6 +96,12 @@ function New-DetailsJson {
         if (-not [string]::IsNullOrWhiteSpace($Gallery.eh_category)) {
             $descriptionLines += "Category: $($Gallery.eh_category)"
         }
+        if (-not [string]::IsNullOrWhiteSpace($Gallery.parody)) {
+            $descriptionLines += "Parody: $($Gallery.parody)"
+        }
+        if (-not [string]::IsNullOrWhiteSpace($Gallery.characters)) {
+            $descriptionLines += "Characters: $($Gallery.characters)"
+        }
         $descriptionLines += "Pages: $($Gallery.filecount)"
         $descriptionLines += "Language: $($Gallery.language)"
         $description = $descriptionLines -join "`n"
@@ -102,11 +114,17 @@ function New-DetailsJson {
         }
         $cleanedTags = $tags | ForEach-Object { $_ -replace '^.+?[:：]', '' }
 
+        $genreArray = @(
+            ($cleanedTags -split ', ' | Where-Object { $_ -ne '' })
+            if (-not [string]::IsNullOrWhiteSpace($Gallery.parody)) { $Gallery.parody }
+            if (-not [string]::IsNullOrWhiteSpace($Gallery.characters)) { $Gallery.characters }
+        ) | Where-Object { $_ -ne '' } # Filter out empty strings
+        
         $detailsJsonContent = @{
             title = $Gallery.title
             artist = $artists
             description = $description
-            genre = ($cleanedTags -join ', ')
+            genre = ($genreArray -join ', ')
             status = "2"
             "_status values" = @("0 = Unknown", "1 = Ongoing", "2 = Completed", "3 = Licensed")
         } | ConvertTo-Json -Depth 3
@@ -251,7 +269,14 @@ function Add-Metadata-To-Database {
             $fixed_TitleJPN = $jsonContent.title_jpn -replace "'", "''"
             $artists = ($jsonContent.tags | Where-Object { $_ -like 'artist:*' } | ForEach-Object { ($_ -split ':', 2)[1] }) -join ', '
             $fixed_artists = $artists -replace "'", "''"
-            $fixed_tags = ($jsonContent.tags | Where-Object {$_ -notlike 'artist:*' -and $_ -notlike 'language:*' } | ForEach-Object { Process-ExHentaiTag $_ } | ForEach-Object { $_ -replace "'", "''" }) -join ', '
+            
+            $parody = ($jsonContent.tags | Where-Object { $_ -like 'parody:*' } | ForEach-Object { ($_ -split ':', 2)[1] }) -join ', '
+            $fixed_parody = $parody -replace "'", "''"
+
+            $characters = ($jsonContent.tags | Where-Object { $_ -like 'character:*' } | ForEach-Object { ($_ -split ':', 2)[1] }) -join ', '
+            $fixed_characters = $characters -replace "'", "''"
+
+            $fixed_tags = ($jsonContent.tags | Where-Object {$_ -notlike 'artist:*' -and $_ -notlike 'language:*' -and $_ -notlike 'parody:*' -and $_ -notlike 'character:*'} | ForEach-Object { Process-ExHentaiTag $_ } | ForEach-Object { $_ -replace "'", "''" }) -join ', '
 			
             $insertData = @{
                 gid = $jsonContent.gid
@@ -261,6 +286,8 @@ function Add-Metadata-To-Database {
                 eh_category = $jsonContent.eh_category
                 uploader = $jsonContent.uploader
                 artists = $fixed_artists
+                parody = $fixed_parody
+                characters = $fixed_characters
                 post_date = $jsonContent.date
                 language = $jsonContent.language
                 lang = $jsonContent.lang
@@ -301,6 +328,8 @@ function Create-Database-If-It-Doesnt-Exist {
 			eh_category TEXT,
 			uploader TEXT,
 			artists TEXT,
+			parody TEXT,
+			characters TEXT,
 			post_date TEXT,
 			language TEXT,
 			lang TEXT,
@@ -673,39 +702,44 @@ function Search-Database {
     try {
         Test-PSSQLiteModule
 		
-		        $stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
+		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 		
-		        Write-Host "Available columns for search: gid [int], token [string], title [string], title_jpn [string], eh_category [string], uploader [string], artists [string], post_date [string], language [string], lang [string], filesize [int], filecount [int], tags [string], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], ai_generated [int|0/1]" -ForegroundColor Green
-		        $whereClause = Read-Host "Enter WHERE clause to search the database (e.g., language = 'Japanese' AND filecount > 50)"
-		        if ([string]::IsNullOrWhiteSpace($whereClause)) {
-		            Write-Host "Empty WHERE clause. Aborting search." -ForegroundColor Yellow
-		            return
+		Write-Host "Available columns for search: gid [int], token [string], title [string], title_jpn [string], eh_category [string], uploader [string], artists [string], parody [string], characters [string], post_date [string], language [string], lang [string], filesize [int], filecount [int], tags [string], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], ai_generated [int|0/1]" -ForegroundColor Green
+		
+		$whereClause = Read-Host "Enter WHERE clause to search the database (e.g., language = 'Japanese' AND filecount > 50)"
+		if ([string]::IsNullOrWhiteSpace($whereClause)) {
+		    Write-Host "Empty WHERE clause. Aborting search." -ForegroundColor Yellow
+		    return
+		}
+		
+		$query = "SELECT * FROM Galleries WHERE $whereClause"
+		Write-Host "Executing query: $query" -ForegroundColor Blue
+		$results = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
+		
+		if ($results) {
+		    Write-Host "`n--- Found $($results.Count) results ---" -ForegroundColor Green
+		    # $results | Format-Table -AutoSize
+		
+		    # Example of more detailed display for gallery-like results
+		    if ($results[0] -is [psobject] -and $results[0].PSObject.Properties.Name -contains "gid") {
+		        Write-Host "`n--- Detailed Gallery Results ---" -ForegroundColor Green
+		        foreach ($gallery in $results) {
+		            Write-Host "Gallery ID: $($gallery.gid)"
+		            Write-Host "Title: $($gallery.title)"
+		            Write-Host "Uploader: $($gallery.uploader)"
+		            Write-Host "Artist(s): $($gallery.artists)"
+		            Write-Host "Parody: $($gallery.parody)"
+		            Write-Host "Characters: $($gallery.characters)"
+		            Write-Host "Tags: $($gallery.tags)"
+		            Write-Host "Language: $($gallery.language)"
+		            Write-Host "Pages: $($gallery.filecount)"
+		            Write-Host "Size: $(Convert-BytesToReadableSize -Bytes $gallery.filesize)"
+		            Write-Host "Post Date: $($gallery.post_date)"
+		            Write-Host "--------------------------------"
 		        }
-		
-		        $query = "SELECT * FROM Galleries WHERE $whereClause"
-		        Write-Host "Executing query: $query" -ForegroundColor Blue
-		        $results = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
-		
-		        if ($results) {
-		            Write-Host "`n--- Found $($results.Count) results ---" -ForegroundColor Green
-		            # $results | Format-Table -AutoSize
-		
-		            # Example of more detailed display for gallery-like results
-		            if ($results[0] -is [psobject] -and $results[0].PSObject.Properties.Name -contains "gid") {
-		                Write-Host "`n--- Detailed Gallery Results ---" -ForegroundColor Green
-		                foreach ($gallery in $results) {
-		                    Write-Host "Gallery ID: $($gallery.gid)"
-		                    Write-Host "Title: $($gallery.title)"
-		                    Write-Host "Uploader: $($gallery.uploader)"
-		                    Write-Host "Artist(s): $($gallery.artists)"
-		                    Write-Host "Tags: $($gallery.tags)"
-		                    Write-Host "Language: $($gallery.language)"
-		                    Write-Host "Pages: $($gallery.filecount)"
-		                    Write-Host "Size: $(Convert-BytesToReadableSize -Bytes $gallery.filesize)"
-		                    Write-Host "Post Date: $($gallery.post_date)"
-		                    Write-Host "--------------------------------"
-		                }
-		            }        } else {
+		    }
+##########################################################################
+		} else {
             Write-Host "No results found for the query." -ForegroundColor Yellow
         }
 
