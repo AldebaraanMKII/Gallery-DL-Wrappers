@@ -1,11 +1,3 @@
-[CmdletBinding()]
-param(
-    [Parameter(Mandatory=$false)]
-    [int]$function,
-
-    [Parameter(Mandatory=$false)]
-    [string]$query
-)
 <#
 .SYNOPSIS
     A consolidated script for managing gallery downloads from Hitomi.la.
@@ -728,11 +720,6 @@ function Execute-Function {
 #endregion
 ##########################################################################
 if ($MyInvocation.MyCommand.CommandType -eq 'ExternalScript') {
-    if ($PSBoundParameters.ContainsKey('function')) {
-        Execute-Function -function $function -query $query
-    }
-    else {
-        Start-InteractiveMenu
-    }
+    Start-InteractiveMenu
 }
 ##########################################################################
