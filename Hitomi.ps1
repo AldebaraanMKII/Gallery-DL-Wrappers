@@ -602,15 +602,36 @@ function Search-Database {
             if ($results[0] -is [psobject] -and $results[0].PSObject.Properties.Name -contains "gallery_id") {
                 Write-Host "`n--- Detailed Gallery Results ---" -ForegroundColor Green
                 foreach ($gallery in $results) {
-                    Write-Host "Gallery ID: $($gallery.gallery_id)"
-                    Write-Host "Title: $($gallery.title)"
-                    # Write-Host "Group: $($gallery.group)"
-                    Write-Host "Artist(s): $($gallery.artist)"
-                    Write-Host "Tags: $($gallery.tags)"
-                    Write-Host "Language: $($gallery.language)"
-                    Write-Host "Post Date: $($gallery.post_date)"
-                    Write-Host "Pages: $($gallery.count)"
-                    Write-Host "--------------------------------"
+                    # Write-Host "Gallery ID: $($gallery.gallery_id)"
+                    # Write-Host "Title: $($gallery.title)"
+					# if (!$gallery.group -eq $null) {
+						# Write-Host "Group: $($gallery.group)"
+					# }
+                    # Write-Host "Artist(s): $($gallery.artist)"
+                    # Write-Host "Tags: $($gallery.tags)"
+                    # Write-Host "Language: $($gallery.language)"
+                    # Write-Host "Post Date: $($gallery.post_date)"
+                    # Write-Host "Pages: $($gallery.count)"
+                    # Write-Host "--------------------------------"
+					
+					Write-Color "Gallery ID: ", "$($gallery.gallery_id)" -Color Green, White
+					Write-Color "Title: ", "$($gallery.title)" -Color Green, White
+					if (![string]::IsNullOrEmpty($gallery.group)) {
+						Write-Color "Group(s): ", "$($gallery.group)" -Color Green, White
+					}
+					Write-Color "Artist(s): ", "$($gallery.artist)" -Color Green, White
+					if (![string]::IsNullOrEmpty($gallery.parody)) {
+						Write-Color "Parody: ", "$($gallery.parody)" -Color Green, White
+					}
+					if (![string]::IsNullOrEmpty($gallery.characters)) {
+						Write-Color "Character(s): ", "$($gallery.characters)" -Color Green, White
+					}
+					Write-Color "Tags: ", "$($gallery.tags)" -Color Green, White
+					Write-Color "Language: ", "$($gallery.language)" -Color Green, White
+					Write-Color "Post Date: ", "$($gallery.post_date)" -Color Green, White
+					Write-Color "Type: ", "$($gallery.type)" -Color Green, White
+					Write-Color "Pages: ", "$($gallery.count)" -Color Green, White
+                    Write-Host "------------------------------------------" -ForegroundColor Green
                 }
             }
         } else {
@@ -630,14 +651,20 @@ function Search-Database {
 #region Main Menu
 function Show-Menu {
     # Clear-Host
-    Write-Host "`n============== Gallery-DL Hitomi.la Manager ==============" -ForegroundColor Blue
-	Write-Host "1. Fetch Gallery Metadata" -ForegroundColor Blue
-	Write-Host "2. Import Gallery Info to DB" -ForegroundColor Blue
-	Write-Host "3. Download Galleries by SQL Query" -ForegroundColor Blue
-	Write-Host "4. Search Database by SQL Query" -ForegroundColor Blue
-	Write-Host "5. Mark Favorites" -ForegroundColor Blue
-	Write-Host "Q. Quit" -ForegroundColor Blue
-    Write-Host "============================================================" -ForegroundColor Blue
+    Write-Host "`n============== Gallery-DL Hitomi.la Manager ==============" -ForegroundColor Green
+	# Write-Host "1. Fetch Gallery Metadata" -ForegroundColor Blue
+	# Write-Host "2. Import Gallery Info to DB" -ForegroundColor Blue
+	# Write-Host "3. Download Galleries by SQL Query" -ForegroundColor Blue
+	# Write-Host "4. Search Database by SQL Query" -ForegroundColor Blue
+	# Write-Host "5. Mark Favorites" -ForegroundColor Blue
+	# Write-Host "Q. Quit" -ForegroundColor Blue
+	Write-Color "1. ", "Fetch Gallery Metadata" -Color Green, Green
+	Write-Color "2. ", "Import Gallery Info to DB" -Color Green, Green
+	Write-Color "3. ", "Download Galleries by SQL Query" -Color Green, Green
+	Write-Color "4. ", "Search Database by SQL Query" -Color Green, Green
+	Write-Color "5. ", "Mark Favorites" -Color Green, Green
+	Write-Color "Q. ", "Quit" -Color Green, Green
+    Write-Host "============================================================" -ForegroundColor Green
 }
 
 Create-Database-If-It-Doesnt-Exist

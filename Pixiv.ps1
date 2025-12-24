@@ -583,15 +583,37 @@ function Search-Database {
             if ($results[0] -is [psobject] -and $results[0].PSObject.Properties.Name -contains "post_id") {
                 Write-Host "`n--- Detailed Post Results ---" -ForegroundColor Green
                 foreach ($post in $results) {
-                    Write-Host "Post ID: $($post.post_id)"
-                    Write-Host "Title: $($post.title)"
-                    Write-Host "Artist: $($post.user_name) (ID: $($post.user_id))"
-                    Write-Host "Type: $($post.type)"
-                    Write-Host "Post Date: $($post.date)"
-                    Write-Host "Page Count: $($post.page_count)"
-                    Write-Host "AI Type: $($post.illust_ai_type)"
-                    Write-Host "Rating: $($post.rating)"
-                    Write-Host "--------------------------------"
+                    # Write-Host "Post ID: $($post.post_id)"
+                    # Write-Host "Title: $($post.title)"
+                    # Write-Host "Username: $($post.user_name) (ID: $($post.user_id))"
+                    # Write-Host "Type: $($post.type)"
+                    # Write-Host "Post Date: $($post.date)"
+                    # Write-Host "Page Count: $($post.page_count)"
+                    # Write-Host "AI Type: $($post.illust_ai_type)"
+                    # Write-Host "Rating: $($post.rating)"
+                    # Write-Host "--------------------------------"
+					
+					Write-Color "Post ID: ", "$($post.post_id)" -Color Green, White
+					Write-Color "Username: ", "$($post.user_name) (ID: $($post.user_id))" -Color Green, White
+					Write-Color "Title: ", "$($post.title)" -Color Green, White
+					if (![string]::IsNullOrEmpty($post.tags)) {
+						Write-Color "Tags: ", "$($post.tags)" -Color Green, White
+					}
+					if (![string]::IsNullOrEmpty($post.caption)) {
+						Write-Color "Caption: ", "$($post.caption)" -Color Green, White
+					}
+					Write-Color "Language: ", "$($post.language)" -Color Green, White
+					Write-Color "Post Date: ", "$($post.date)" -Color Green, White
+					Write-Color "Type: ", "$($post.type)" -Color Green, White
+					Write-Color "Page Count: ", "$($post.page_count)" -Color Green, White
+					# Write-Color "AI: ", "$($post.illust_ai_type)" -Color Green, White
+					if ($post.illust_ai_type -eq 0) {
+						Write-Color "AI: ", "no" -Color Green, White
+					} elseif ($post.illust_ai_type -gt 0) {
+						Write-Color "AI: ", "yes" -Color Green, White
+					}
+					Write-Color "Rating: ", "$($post.rating)" -Color Green, White
+                    Write-Host "------------------------------------------" -ForegroundColor Green
                 }
             }
         } else {
@@ -611,14 +633,14 @@ function Search-Database {
 #region Main Menu
 function Show-Menu {
     # Clear-Host
-    Write-Host "`n============== Gallery-DL Pixiv Post Manager ==============" -ForegroundColor Blue
-	Write-Host "1. Fetch Post Metadata" -ForegroundColor Blue
-	Write-Host "2. Import Post Info to DB" -ForegroundColor Blue
-	Write-Host "3. Download Posts by SQL Query" -ForegroundColor Blue
-	Write-Host "4. Search Database by SQL Query" -ForegroundColor Blue
-	Write-Host "5. Mark Favorites" -ForegroundColor Blue
-	Write-Host "Q. Quit" -ForegroundColor Blue
-    Write-Host "============================================================" -ForegroundColor Blue
+    Write-Host "`n============== Gallery-DL Pixiv Post Manager ==============" -ForegroundColor Green
+	Write-Color "1. ", "Fetch Post Metadata" -Color Green, Green
+	Write-Color "2. ", "Import Post Info to DB" -Color Green, Green
+	Write-Color "3. ", "Download Posts by SQL Query" -Color Green, Green
+	Write-Color "4. ", "Search Database by SQL Query" -Color Green, Green
+	Write-Color "5. ", "Mark Favorites" -Color Green, Green
+	Write-Color "Q. ", "Quit" -Color Green, Green
+    Write-Host "============================================================" -ForegroundColor Green
 }
 
 Create-Database-If-It-Doesnt-Exist
