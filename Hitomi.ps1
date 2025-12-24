@@ -16,7 +16,7 @@
 . "$PSScriptRoot/(config) Hitomi.ps1"
 . "$PSScriptRoot/Functions.ps1"
 $AbsoluteConfigPath = Resolve-Path -Path $GalleryDlConfigLocation
-$AbsoluteCachePath = Resolve-Path -Path $CacheFilePath
+# $AbsoluteCachePath = Resolve-Path -Path $CacheFilePath
 #endregion
 ##########################################################################
 #region Helper Functions
@@ -277,10 +277,11 @@ function Invoke-GalleryDL {
                 $dateFilter = "$($date.Year), $($date.Month), $($date.Day), $($date.Hour), $($date.Minute), $($date.Second)"
             }
 			
-            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --filter 'datetime($dateFilter) <= date or terminate()' "
+            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --filter 'datetime($dateFilter) <= date or terminate()' "
             if ($CreateMetadataJson) {
                 $command += "--write-info-json "
                 $command += "-P 'metadata@post' "
+                # $command += "-P 'metadata@finalize' "
                 $command += "-O filename='({gallery_id}) {title}.json' "
             }
             $command += "--no-download --range 0 `"$URL`""
@@ -462,7 +463,7 @@ function Download-Gallery {
 ##########################################################################
                 $gdlArgs = @(
                     "--config", $AbsoluteConfigPath,
-                    "-o", "cache.file=$AbsoluteCachePath",
+                    # "-o", "cache.file=$AbsoluteCachePath",
                     "-d", $galleryChapterFolder,
                     "-f", $gdlFilenameFormat,
                     "-o", "directory=."

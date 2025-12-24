@@ -3,7 +3,7 @@
 . "$PSScriptRoot/(config) ExHentai.ps1"
 . "$PSScriptRoot/Functions.ps1"
 $AbsoluteConfigPath = Resolve-Path -Path $GalleryDlConfigLocation
-$AbsoluteCachePath = Resolve-Path -Path $CacheFilePath
+# $AbsoluteCachePath = Resolve-Path -Path $CacheFilePath
 $AbsoluteCookiePath = Resolve-Path -Path $CookieFilePath
 #endregion
 ##########################################################################
@@ -365,7 +365,7 @@ function Invoke-GalleryDL {
 				}
 			}
 
-            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o cache.file=`"$AbsoluteCachePath`" -o extractor.exhentai.cookies=`"$AbsoluteCookiePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --filter 'datetime($dateFilter) <= date or terminate()' "
+            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.exhentai.cookies=`"$AbsoluteCookiePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --filter 'datetime($dateFilter) <= date or terminate()' "
             if ($CreateMetadataJson) {
                 $command += "--write-info-json "
                 $command += "-P 'metadata@post' "
@@ -550,7 +550,7 @@ function Download-Gallery {
 ##########################################################################
                 $gdlArgs = @(
                     "--config", $AbsoluteConfigPath,
-                    "-o", "cache.file=$AbsoluteCachePath",
+                    # "-o", "cache.file=$AbsoluteCachePath",
                     "-o", "extractor.exhentai.cookies=$AbsoluteCookiePath",
                     "-d", $galleryChapterFolder,
                     "-f", $gdlFilenameFormat,
