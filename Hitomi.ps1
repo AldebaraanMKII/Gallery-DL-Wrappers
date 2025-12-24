@@ -659,28 +659,44 @@ function Search-Database {
 #endregion
 ##########################################################################
 
-#region Command-line execution
-Create-Database-If-It-Doesnt-Exist
-
-function Execute-Function {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory=$true)]
-        [ValidateRange(1,5)]
-        [int]$function,
-
-        [string]$query
-    )
-
-    switch ($function) {
-        1 { Invoke-GalleryDL }
-        2 { Import-GalleryInfo }
-        3 { Download-Gallery -WhereClause $query }
-        4 { Search-Database }
-        5 { Mark-Favorites }
-    }
+#region Main Menu
+function Show-Menu {
+    # Clear-Host
+    Write-Host "`n============== Gallery-DL Hitomi.la Manager ==============" -ForegroundColor Blue
+    Write-Host "1. Fetch Gallery Metadata (Invoke-GalleryDL)" -ForegroundColor Blue
+    Write-Host "2. Import Gallery Info to DB (Import-GalleryInfo)" -ForegroundColor Blue
+    Write-Host "3. Download Galleries from DB (Download-Gallery)" -ForegroundColor Blue
+    Write-Host "4. Search Database by SQL Query" -ForegroundColor Blue
+    Write-Host "5. Mark Favorites (Mark-Favorites)" -ForegroundColor Blue
+    Write-Host "Q. Quit" -ForegroundColor Blue
+    Write-Host "============================================================" -ForegroundColor Blue
 }
 
-Export-ModuleMember -Function Execute-Function
+Create-Database-If-It-Doesnt-Exist
+
+while ($true) {
+    Show-Menu
+    $choice = Read-Host "Please select an option"
+
+    switch ($choice) {
+        '1' { Invoke-GalleryDL }
+        '2' { Import-GalleryInfo }
+        '3' {
+            $where = Read-Host "Enter WHERE clause for download"
+            if ([string]::IsNullOrWhiteSpace($where)) {
+                # $where = "downloaded = 0"
+				Write-Host "Empty WHERE clause!" -ForegroundColor Red
+            } else {
+				Download-Gallery -WhereClause $where
+			}
+            
+        }
+        '4' { Search-Database }
+        '5' { Mark-Favorites }
+        'q' { return }
+    }
+	[console]::beep()
+    Pause
+}
 #endregion
 ##########################################################################
