@@ -386,7 +386,7 @@ function Invoke-GalleryDL {
 					}
 					if ($null -ne $minGid) {
 						$URL += "&next=$minGid"
-						Write-Host "Resuming from gallery ID: $minGid" -ForegroundColor Blue
+						Write-Host "Resuming from gallery ID: $minGid" -ForegroundColor Green
 					}
 				}
 			}
