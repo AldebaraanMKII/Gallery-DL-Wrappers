@@ -11,6 +11,11 @@
     Author: Gemini
     Date: 2025-12-09
 #>
+[CmdletBinding()]
+param (
+    [string]$Function,
+    [string]$Query
+)
 ##########################################################################
 #region Configuration
 . "$PSScriptRoot/(config) Pixiv.ps1"
@@ -557,6 +562,9 @@ function Mark-FavoritePosts {
 }
 ##########################################################################
 function Search-Database {
+    param (
+        [string]$WhereClause
+    )
     <#
     .SYNOPSIS
         Allows users to search the SQLite database using custom SQL queries.
@@ -565,7 +573,11 @@ function Search-Database {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 
         Write-Host "Available columns for search: post_id [int], title [string], type [string], user_name [string], user_id [int], date [string], tags [string], caption [string], page_count [int], sanity_level [int], illust_ai_type [int], illust_book_style [int], rating [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1]" -ForegroundColor Green
-        $whereClause = Read-Host "Enter WHERE clause to search the database (e.g., user_name = 'some_artist' AND page_count > 10)"
+        
+        if (!($WhereClause)) {
+            $whereClause = Read-Host "Enter WHERE clause to search the database (e.g., user_name = 'some_artist' AND page_count > 10)"
+        }
+
         if ([string]::IsNullOrWhiteSpace($whereClause)) {
             Write-Host "Empty WHERE clause. Aborting search." -ForegroundColor Yellow
             return
@@ -646,28 +658,46 @@ function Show-Menu {
 Create-Database-If-It-Doesnt-Exist
 Test-Modules
 
-while ($true) {
-    Show-Menu
-    $choice = Read-Host "Please select an option"
-
-    switch ($choice) {
-        '1' { Invoke-PostDL }
-        '2' { Import-PostInfo }
-        '3' {
-            $where = Read-Host "Enter WHERE clause for download (or press Enter for 'downloaded = 0')"
-            if ([string]::IsNullOrWhiteSpace($where)) {
-				Write-Host "Empty WHERE clause!" -ForegroundColor Red
+if ($Function) {
+    switch ($Function) {
+        'Invoke-PostDL' { Invoke-PostDL }
+        'Import-PostInfo' { Import-PostInfo }
+        'Download-Post' {
+            if ([string]::IsNullOrWhiteSpace($Query)) {
+                Write-Host "The -Query parameter is required for the Download-Post function." -ForegroundColor Red
             } else {
-				Download-Post -WhereClause $where
-			}
-            
+                Download-Post -WhereClause $Query
+            }
         }
-        '4' { Search-Database }
-        '5' { Mark-FavoritePosts }
-        'q' { return }
+        'Search-Database' {
+            if ([string]::IsNullOrWhiteSpace($Query)) {
+                Write-Host "The -Query parameter is required for the Search-Database function." -ForegroundColor Red
+            } else {
+                Search-Database -WhereClause $Query
+            }
+        }
+        'Mark-FavoritePosts' { Mark-FavoritePosts }
+        default { Write-Host "Invalid function name: $Function" -ForegroundColor Red }
     }
-	[console]::beep()
-    Pause
+}
+else {
+    while ($true) {
+        Show-Menu
+        $choice = Read-Host "Please select an option"
+
+        switch ($choice) {
+            '1' { Invoke-PostDL }
+            '2' { Import-PostInfo }
+            '3' {
+                Download-Post
+            }
+            '4' { Search-Database }
+            '5' { Mark-FavoritePosts }
+            'q' { return }
+        }
+        [console]::beep()
+        Pause
+    }
 }
 #endregion
 ##########################################################################

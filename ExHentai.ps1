@@ -1,4 +1,9 @@
 #>##########################################################################
+[CmdletBinding()]
+param (
+    [string]$Function,
+    [string]$Query
+)
 #region Configuration
 . "$PSScriptRoot/(config) ExHentai.ps1"
 . "$PSScriptRoot/Functions.ps1"
@@ -665,6 +670,9 @@ function Mark-Favorites {
 }
 ##########################################################################
 function Search-Database {
+    param (
+        [string]$WhereClause
+    )
     <#
     .SYNOPSIS
         Allows users to search the SQLite database using custom SQL queries.
@@ -674,7 +682,9 @@ function Search-Database {
 		
 		Write-Host "Available columns for search: gid [int], token [string], title [string], title_jpn [string], eh_category [string], uploader [string], artists [string], parody [string], characters [string], post_date [string], language [string], lang [string], filesize [int], filecount [int], tags [string], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], ai_generated [int|0/1]" -ForegroundColor Green
 		
-		$whereClause = Read-Host "Enter WHERE clause to search the database (e.g., language = 'Japanese' AND filecount > 50)"
+        if (!($WhereClause)) {
+		    $whereClause = Read-Host "Enter WHERE clause to search the database (e.g., language = 'Japanese' AND filecount > 50)"
+        }
 		if ([string]::IsNullOrWhiteSpace($whereClause)) {
 		    Write-Host "Empty WHERE clause. Aborting search." -ForegroundColor Yellow
 		    return
@@ -757,28 +767,46 @@ function Show-Menu {
 Create-Database-If-It-Doesnt-Exist
 Test-Modules
 
-while ($true) {
-    Show-Menu
-    $choice = Read-Host "Please select an option"
-
-    switch ($choice) {
-        '1' { Invoke-GalleryDL }
-        '2' { Import-GalleryInfo }
-        '3' {
-            $where = Read-Host "Enter WHERE clause for download"
-            if ([string]::IsNullOrWhiteSpace($where)) {
-				Write-Host "Empty WHERE clause!" -ForegroundColor Red
+if ($Function) {
+    switch ($Function) {
+        'Invoke-GalleryDL' { Invoke-GalleryDL }
+        'Import-GalleryInfo' { Import-GalleryInfo }
+        'Download-Gallery' {
+            if ([string]::IsNullOrWhiteSpace($Query)) {
+                Write-Host "The -Query parameter is required for the Download-Gallery function." -ForegroundColor Red
             } else {
-				Download-Gallery -WhereClause $where
-			}
-            
+                Download-Gallery -WhereClause $Query
+            }
         }
-        '4' { Search-Database }
-        '5' { Mark-Favorites }
-        'q' { return }
+        'Search-Database' { 
+            if ([string]::IsNullOrWhiteSpace($Query)) {
+                Write-Host "The -Query parameter is required for the Search-Database function." -ForegroundColor Red
+            } else {
+                Search-Database -WhereClause $Query
+            }
+        }
+        'Mark-Favorites' { Mark-Favorites }
+        default { Write-Host "Invalid function name: $Function" -ForegroundColor Red }
     }
-	[console]::beep()
-    Pause
+}
+else {
+    while ($true) {
+        Show-Menu
+        $choice = Read-Host "Please select an option"
+
+        switch ($choice) {
+            '1' { Invoke-GalleryDL }
+            '2' { Import-GalleryInfo }
+            '3' {
+                Download-Gallery
+            }
+            '4' { Search-Database }
+            '5' { Mark-Favorites }
+            'q' { return }
+        }
+        [console]::beep()
+        Pause
+    }
 }
 #endregion
 ##########################################################################
