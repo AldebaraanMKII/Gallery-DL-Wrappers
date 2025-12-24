@@ -640,43 +640,28 @@ function Search-Database {
 #endregion
 ##########################################################################
 
-#region Main Menu
-function Show-Menu {
-    # Clear-Host
-    Write-Host "`n============== Gallery-DL Pixiv Post Manager ==============" -ForegroundColor Blue
-    Write-Host "1. Fetch Post Metadata (Invoke-PostDL)" -ForegroundColor Blue
-    Write-Host "2. Import Post Info to DB (Import-PostInfo)" -ForegroundColor Blue
-    Write-Host "3. Download Posts from DB (Download-Post)" -ForegroundColor Blue
-    Write-Host "4. Search Database by SQL Query" -ForegroundColor Blue
-    Write-Host "5. Mark Favorite Posts (Mark-FavoritePosts)" -ForegroundColor Blue
-    Write-Host "Q. Quit" -ForegroundColor Blue
-    Write-Host "============================================================" -ForegroundColor Blue
-}
-
+#region Command-line execution
 Create-Database-If-It-Doesnt-Exist
 
-while ($true) {
-    Show-Menu
-    $choice = Read-Host "Please select an option"
+function Execute-Function {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)]
+        [ValidateRange(1,5)]
+        [int]$function,
 
-    switch ($choice) {
-        '1' { Invoke-PostDL }
-        '2' { Import-PostInfo }
-        '3' {
-            $where = Read-Host "Enter WHERE clause for download (or press Enter for 'downloaded = 0')"
-            if ([string]::IsNullOrWhiteSpace($where)) {
-				Write-Host "Empty WHERE clause!" -ForegroundColor Red
-            } else {
-				Download-Post -WhereClause $where
-			}
-            
-        }
-        '4' { Search-Database }
-        '5' { Mark-FavoritePosts }
-        'q' { return }
+        [string]$query
+    )
+
+    switch ($function) {
+        1 { Invoke-PostDL }
+        2 { Import-PostInfo }
+        3 { Download-Post -WhereClause $query }
+        4 { Search-Database }
+        5 { Mark-FavoritePosts }
     }
-	[console]::beep()
-    Pause
 }
+
+Export-ModuleMember -Function Execute-Function
 #endregion
 ##########################################################################
