@@ -14,6 +14,7 @@
 ##########################################################################
 #region Configuration
 . "$PSScriptRoot/(config) Hitomi.ps1"
+. "$PSScriptRoot/Functions.ps1"
 $AbsoluteConfigPath = Resolve-Path -Path $GalleryDlConfigLocation
 $AbsoluteCachePath = Resolve-Path -Path $CacheFilePath
 #endregion
@@ -125,32 +126,6 @@ function New-DetailsJson {
     }
     catch {
         Write-Host "Error: An error occurred in New-DetailsJson for gallery '$($Gallery.title)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
-    }
-}
-##########################################################################
-function Test-PSSQLiteModule {
-    <#
-    .SYNOPSIS
-        Checks if the PSSQLite module is installed and prompts the user to install it if it is not.
-    #>
-    try {
-        if (-not (Get-Module -ListAvailable -Name PSSQLite)) {
-            Write-Host "Warning: The PSSQLite module is not installed. This module is required for SQLite database operations." -ForegroundColor Yellow
-            $install = Read-Host "Do you want to install it now? (y/n)"
-            if ($install -eq 'y') {
-                Write-Host "Installing PSSQLite module..." -ForegroundColor Blue
-                Install-Module -Name PSSQLite -Scope CurrentUser -Force
-                Write-Host "PSSQLite module installed successfully." -ForegroundColor Green
-            }
-            else {
-                Write-Host "Error: PSSQLite module not installed. Aborting script." -ForegroundColor Red
-                throw "PSSQLite module not installed."
-            }
-        }
-        Import-Module PSSQLite
-    }
-    catch {
-        throw "An error occurred during PSSQLite module check or installation: $($_.Exception.Message)"
     }
 }
 ##########################################################################
@@ -285,7 +260,6 @@ function Invoke-GalleryDL {
         Processes a list of URLs to generate and execute gallery-dl commands for metadata fetching.
     #>
     try {
-        Test-PSSQLiteModule
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 
         foreach ($item in $UrlList) {
@@ -337,7 +311,6 @@ function Import-GalleryInfo {
         Imports gallery metadata from info.json files into a SQLite database.
     #>
     try {
-        Test-PSSQLiteModule
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
         $CurrentDate = Get-Date -Format "yyyyMMdd_HHmmss"
 
@@ -394,8 +367,6 @@ function Download-Gallery {
         [string]$WhereClause
     )
     try {
-        Test-PSSQLiteModule
-		
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 
 		
@@ -561,7 +532,6 @@ function Mark-Favorites {
         Scans specified directories for galleries and marks them as favorites in the SQLite database.
     #>
     try {
-        Test-PSSQLiteModule
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
         if (-not $FavoriteDirectories) {
             Write-Host "Warning: No favorite directories specified in config.ps1. Skipping favorite marking." -ForegroundColor Yellow
@@ -611,8 +581,6 @@ function Search-Database {
         Allows users to search the SQLite database using custom SQL queries.
     #>
     try {
-        Test-PSSQLiteModule
-		
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 
         Write-Host "Available columns for search: gallery_id [int], title [string], title_jpn [string], type [string], language [string], lang [string], post_date [string], tags [string], artist [string], group_name [string], parody [string], characters [string], count [int], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1]" -ForegroundColor Green
@@ -663,16 +631,17 @@ function Search-Database {
 function Show-Menu {
     # Clear-Host
     Write-Host "`n============== Gallery-DL Hitomi.la Manager ==============" -ForegroundColor Blue
-    Write-Host "1. Fetch Gallery Metadata (Invoke-GalleryDL)" -ForegroundColor Blue
-    Write-Host "2. Import Gallery Info to DB (Import-GalleryInfo)" -ForegroundColor Blue
-    Write-Host "3. Download Galleries from DB (Download-Gallery)" -ForegroundColor Blue
-    Write-Host "4. Search Database by SQL Query" -ForegroundColor Blue
-    Write-Host "5. Mark Favorites (Mark-Favorites)" -ForegroundColor Blue
-    Write-Host "Q. Quit" -ForegroundColor Blue
+	Write-Host "1. Fetch Gallery Metadata" -ForegroundColor Blue
+	Write-Host "2. Import Gallery Info to DB" -ForegroundColor Blue
+	Write-Host "3. Download Galleries by SQL Query" -ForegroundColor Blue
+	Write-Host "4. Search Database by SQL Query" -ForegroundColor Blue
+	Write-Host "5. Mark Favorites" -ForegroundColor Blue
+	Write-Host "Q. Quit" -ForegroundColor Blue
     Write-Host "============================================================" -ForegroundColor Blue
 }
 
 Create-Database-If-It-Doesnt-Exist
+Test-Modules
 
 while ($true) {
     Show-Menu
