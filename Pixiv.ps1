@@ -311,8 +311,8 @@ function Import-PostInfo {
         Test-PSSQLiteModule
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
         $CurrentDate = Get-Date -Format "yyyyMMdd_HHmmss"
-		
-		
+			
+			
 		$MetadataBaseDir = Join-Path -Path "$DownloadPath" -ChildPath "MetadataTemp"
 ##########################################################################
         if (Test-Path -Path $MetadataBaseDir) {
@@ -329,7 +329,7 @@ function Import-PostInfo {
 					if ($infoFiles) {
 						$DirectoryLabel = Split-Path -Leaf $MetadataDir
 						if ($MetadataArchive) {
-								Archive-Metadata-Files -MetadataDirectory $MetadataDir -DirectoryLabel $DirectoryLabel -CurrentDate $CurrentDate
+							Archive-Metadata-Files -MetadataDirectory $MetadataDir -DirectoryLabel $DirectoryLabel -CurrentDate $CurrentDate
 						}
 						Add-Metadata-To-Database -MetadataDirectory $MetadataDir -DatabasePath $DatabasePath -DirectoryLabel $DirectoryLabel
 						
@@ -501,7 +501,7 @@ function Download-Post {
 							Where-Object { $_.Extension -match '\.(jpg|jpeg|png|gif|webp|avif|jxl)$' } |
 							Select-Object -First 1
 						if ($firstImage) {
-							$coverPath = Join-Path -Path $galleryMainFolder -ChildPath "cover$($firstImage.Extension)"
+							$coverPath = Join-Path -Path $GalleryMainFolder -ChildPath "cover$($firstImage.Extension)"
 							Copy-Item -LiteralPath $firstImage.FullName -Destination $coverPath -Force
 							$CoverName = "cover$($firstImage.Extension)"
 							Write-Host "Created $CoverName." -ForegroundColor Green
@@ -639,45 +639,10 @@ function Search-Database {
 }
 #endregion
 ##########################################################################
-#region Command-line execution and Interactive Menu
-function Start-InteractiveMenu {
-    Create-Database-If-It-Doesnt-Exist
-    function Show-Menu {
-        # Clear-Host
-        Write-Host "`n============== Gallery-DL Pixiv Post Manager ==============" -ForegroundColor Blue
-        Write-Host "1. Fetch Post Metadata" -ForegroundColor Blue
-        Write-Host "2. Import Post Info to DB" -ForegroundColor Blue
-        Write-Host "3. Download Posts by SQL Query" -ForegroundColor Blue
-        Write-Host "4. Search Database by SQL Query" -ForegroundColor Blue
-        Write-Host "5. Mark Favorites" -ForegroundColor Blue
-        Write-Host "Q. Quit" -ForegroundColor Blue
-        Write-Host "============================================================" -ForegroundColor Blue
-    }
 
-    while ($true) {
-        Show-Menu
-        $choice = Read-Host "Please select an option"
+#region Command-line execution
+Create-Database-If-It-Doesnt-Exist
 
-        switch ($choice) {
-            '1' { Invoke-PostDL }
-            '2' { Import-PostInfo }
-            '3' {
-                $where = Read-Host "Enter WHERE clause for download (or press Enter for 'downloaded = 0')"
-                if ([string]::IsNullOrWhiteSpace($where)) {
-                    Write-Host "Empty WHERE clause!" -ForegroundColor Red
-                } else {
-                    Download-Post -WhereClause $where
-                }
-            }
-            '4' { Search-Database }
-            '5' { Mark-FavoritePosts }
-            'q' { return }
-        }
-        [console]::beep()
-        Pause
-    }
-}
-##########################################################################
 function Execute-Function {
     [CmdletBinding()]
     param(
@@ -687,7 +652,6 @@ function Execute-Function {
 
         [string]$query
     )
-    Create-Database-If-It-Doesnt-Exist
 
     switch ($function) {
         1 { Invoke-PostDL }
@@ -695,12 +659,9 @@ function Execute-Function {
         3 { Download-Post -WhereClause $query }
         4 { Search-Database }
         5 { Mark-FavoritePosts }
-        default { Write-Host "Invalid function number. Please choose from 1 to 5." -ForegroundColor Red }
     }
 }
+
+Export-ModuleMember -Function Execute-Function
 #endregion
-##########################################################################
-if ($MyInvocation.MyCommand.CommandType -eq 'ExternalScript') {
-    Start-InteractiveMenu
-}
 ##########################################################################

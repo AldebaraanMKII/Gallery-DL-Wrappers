@@ -2,7 +2,7 @@
 #region Configuration
 . "$PSScriptRoot/(config) ExHentai.ps1"
 $AbsoluteConfigPath = Resolve-Path -Path $GalleryDlConfigLocation
-# $AbsoluteCachePath = Resolve-Path -Path $CacheFilePath
+$AbsoluteCachePath = Resolve-Path -Path $CacheFilePath
 $AbsoluteCookiePath = Resolve-Path -Path $CookieFilePath
 #endregion
 ##########################################################################
@@ -236,6 +236,7 @@ function Process-ExHentaiTag {
 
     return $processedTag
 }
+
 ##########################################################################
 function Add-Metadata-To-Database {
     param (
@@ -390,7 +391,7 @@ function Invoke-GalleryDL {
 				}
 			}
 
-            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.exhentai.cookies=`"$AbsoluteCookiePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --filter 'datetime($dateFilter) <= date or terminate()' "
+            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o cache.file=`"$AbsoluteCachePath`" -o extractor.exhentai.cookies=`"$AbsoluteCookiePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --filter 'datetime($dateFilter) <= date or terminate()' "
             if ($CreateMetadataJson) {
                 $command += "--write-info-json "
                 $command += "-P 'metadata@post' "
@@ -588,7 +589,8 @@ function Download-Gallery {
                     $gdlArgs += "--write-info-json"
                     $gdlArgs += "-P", "metadata@post"
                     $gdlArgs += "-O", "filename=$gdlMetadataFilenameFormat"
-                }				
+                }
+				
                 $gdlArgs += $galleryUrl
 
                 Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
@@ -750,45 +752,10 @@ function Search-Database {
 }
 #endregion
 ##########################################################################
-#region Command-line execution and Interactive Menu
-function Start-InteractiveMenu {
-    Create-Database-If-It-Doesnt-Exist
-    function Show-Menu {
-        # Clear-Host
-        Write-Host "`n============== Gallery-DL ExHentai Manager ==============" -ForegroundColor Blue
-        Write-Host "1. Fetch Gallery Metadata" -ForegroundColor Blue
-        Write-Host "2. Import Gallery Info to DB" -ForegroundColor Blue
-        Write-Host "3. Download Galleries by SQL Query" -ForegroundColor Blue
-        Write-Host "4. Search Database by SQL Query" -ForegroundColor Blue
-        Write-Host "5. Mark Favorites" -ForegroundColor Blue
-        Write-Host "Q. Quit" -ForegroundColor Blue
-        Write-Host "============================================================" -ForegroundColor Blue
-    }
 
-    while ($true) {
-        Show-Menu
-        $choice = Read-Host "Please select an option"
+#region Command-line execution
+Create-Database-If-It-Doesnt-Exist
 
-        switch ($choice) {
-            '1' { Invoke-GalleryDL }
-            '2' { Import-GalleryInfo }
-            '3' {
-                $where = Read-Host "Enter WHERE clause for download"
-                if ([string]::IsNullOrWhiteSpace($where)) {
-                    Write-Host "Empty WHERE clause!" -ForegroundColor Red
-                } else {
-                    Download-Gallery -WhereClause $where
-                }
-            }
-            '4' { Search-Database }
-            '5' { Mark-Favorites }
-            'q' { return }
-        }
-        [console]::beep()
-        Pause
-    }
-}
-##########################################################################
 function Execute-Function {
     [CmdletBinding()]
     param(
@@ -798,7 +765,6 @@ function Execute-Function {
 
         [string]$query
     )
-    Create-Database-If-It-Doesnt-Exist
 
     switch ($function) {
         1 { Invoke-GalleryDL }
@@ -806,12 +772,9 @@ function Execute-Function {
         3 { Download-Gallery -WhereClause $query }
         4 { Search-Database }
         5 { Mark-Favorites }
-        default { Write-Host "Invalid function number. Please choose from 1 to 5." -ForegroundColor Red }
     }
 }
+
+Export-ModuleMember -Function Execute-Function
 #endregion
-##########################################################################
-if ($MyInvocation.MyCommand.CommandType -eq 'ExternalScript') {
-    Start-InteractiveMenu
-}
 ##########################################################################
