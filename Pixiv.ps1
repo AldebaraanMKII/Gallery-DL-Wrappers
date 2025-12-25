@@ -235,7 +235,7 @@ function Invoke-PostDL {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 
         foreach ($item in $UrlList) {
-            $Label = $item[0]
+            $Label = $item[0] -replace "'", ""
             $URL = $item[1]
             # Use the global $DownloadPath from (config) Pixiv.ps1
 
@@ -263,7 +263,7 @@ function Invoke-PostDL {
 			
 			$currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
 			
-			Write-Host "`nProcessing post: $Label" -ForegroundColor Blue
+			Write-Host "`nProcessing: $Label" -ForegroundColor Blue
             $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.pixiv.cookies=`"$AbsoluteCookiePath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --filter 'datetime($dateFilter) <= date or terminate()' "
             if ($CreateMetadataJson) {
                 $command += "--write-info-json "
@@ -272,7 +272,7 @@ function Invoke-PostDL {
             }
             $command += "--no-download `"$URL`""
 			
-			Write-Host "`nExecuting command: $command" -ForegroundColor Blue
+			Write-Host "Executing command: $command" -ForegroundColor Blue
 			
             # Invoke-Expression -Command $command *>&1
             Invoke-Expression -Command $command
