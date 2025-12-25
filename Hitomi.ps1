@@ -268,7 +268,7 @@ function Invoke-GalleryDL {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 
         foreach ($item in $UrlList) {
-            $Label = $item[0]
+            $Label = $item[0] -replace "'", ""
             $URL = $item[1]
             # Use the global $DownloadPath from (config) Hitomi.ps1
 
@@ -301,8 +301,8 @@ function Invoke-GalleryDL {
             Write-Host "`nExecuting command: $command" -ForegroundColor Blue
             # Invoke-Expression -Command $command *>&1
             Invoke-Expression -Command $command
-            $result = 'success'
-
+            $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
+            # $result = 'success'
             if ($result -eq 'success') {
                 $currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
                 $updateQuery = "INSERT OR REPLACE INTO URL (url, last_fetch_date) VALUES ('$URL', '$currentDate');"

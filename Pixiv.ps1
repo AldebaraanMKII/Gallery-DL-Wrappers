@@ -276,7 +276,8 @@ function Invoke-PostDL {
 			
             # Invoke-Expression -Command $command *>&1
             Invoke-Expression -Command $command
-            $result = 'success'
+            $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
+            # $result = 'success'
             if ($result -eq 'success') {
                 
                 $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, last_fetch_date) VALUES ($user_id, '$username', '$currentDate');"
