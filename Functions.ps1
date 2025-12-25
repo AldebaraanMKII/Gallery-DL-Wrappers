@@ -1,4 +1,3 @@
-
 #######################################################################
 function Test-Modules {
     <#
@@ -41,3 +40,31 @@ function Test-Modules {
     }
 }
 #######################################################################
+
+function Handle-GalleryDlExitCode {
+    param (
+        [int]$ExitCode
+    )
+    if ($ExitCode -eq 0) {
+        return 'success'
+    }
+
+    Write-Host "gallery-dl process exited with code: $ExitCode" -ForegroundColor Red
+    $errorMessage = switch ($ExitCode) {
+        1   { "unspecified error" }
+        2   { "cmdline arguments error" }
+        4   { "http error" }
+        8   { "challenge error (Cloudflare or DDoS-Guard)" }
+        16  { "auth / login error" }
+        32  { "user input error" }
+        128 { "os error" }
+        default { "unknown error" }
+    }
+    Write-Host "Error Type: $errorMessage" -ForegroundColor Red
+
+    if ($ExitCode -eq 4) { # HTTP error, often 404
+        return 'not_found'
+    } else {
+        return 'error'
+    }
+}

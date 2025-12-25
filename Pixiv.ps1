@@ -463,7 +463,7 @@ function Download-Post {
 				
                 Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
                 & $GalleryDLPath $gdlArgs
-                $result = 'success'
+                $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
 ##########################################################################
                 if ($result -eq 'success') {
                     Write-Host "Successfully downloaded post: $postTitle" -ForegroundColor Green
