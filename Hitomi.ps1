@@ -280,6 +280,13 @@ function Invoke-GalleryDL {
             } else {
                 $date = [datetime]::ParseExact($lastFetchDate, "yyyy-MM-dd HH:mm:ss", $null)
                 $dateFilter = "$($date.Year), $($date.Month), $($date.Day), $($date.Hour), $($date.Minute), $($date.Second)"
+
+                # Check if enough time has passed since last fetch
+                $timeSinceLastFetch = (New-TimeSpan -Start $date -End (Get-Date)).TotalSeconds
+                if ($timeSinceLastFetch -lt $GalleryDLMetadataCooldownSeconds) {
+                    Write-Host "Skipping $Label ($URL). Last fetch was $($timeSinceLastFetch) seconds ago, which is less than the $($GalleryDLMetadataCooldownSeconds) second cooldown." -ForegroundColor Yellow
+                    continue # Skip to the next item in the UrlList
+                }
             }
 			
             $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --filter 'datetime($dateFilter) <= date or terminate()' "
