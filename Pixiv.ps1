@@ -282,11 +282,13 @@ function Invoke-PostDL {
                 $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, last_fetch_date, deleted) VALUES ($user_id, '$username', '$currentDate', 0);"
                 Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
             } elseif ($result -eq 'not_found') {
-                Write-Host "Marking user as deleted due to 404 error: $username (ID: $user_id)" -ForegroundColor Yellow
-                $updateQuery = "UPDATE Usernames SET deleted = 1, last_fetch_date = '$currentDate' WHERE user_id = $user_id"
+                Write-Host "Marking as deleted due to 404 error: $username (ID: $user_id)" -ForegroundColor Yellow
+                $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, last_fetch_date, deleted) VALUES ($user_id, '$username', '$currentDate', 1);"
                 Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
             }
         }
+		$stopwatch_main.Stop()
+		Write-Host "`nFinished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
     }
     catch {
         Write-Host "Error: An unexpected error occurred in Invoke-PostDL (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
