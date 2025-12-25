@@ -200,7 +200,7 @@ function Add-Metadata-To-Database {
 ##########################################################################
 function Create-Database-If-It-Doesnt-Exist {
 	if (-not (Test-Path -Path $DatabasePath)) {
-		$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS Usernames (user_id INTEGER PRIMARY KEY, username TEXT NOT NULL, last_fetch_date TEXT);"
+		$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS Usernames (user_id INTEGER PRIMARY KEY, username TEXT NOT NULL, last_fetch_date TEXT, deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1)));"
 		Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
 	
 		$createTableQuery = "CREATE TABLE IF NOT EXISTS Posts (
@@ -279,8 +279,11 @@ function Invoke-PostDL {
             $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
             # $result = 'success'
             if ($result -eq 'success') {
-                
-                $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, last_fetch_date) VALUES ($user_id, '$username', '$currentDate');"
+                $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, last_fetch_date, deleted) VALUES ($user_id, '$username', '$currentDate', 0);"
+                Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+            } elseif ($result -eq 'not_found') {
+                Write-Host "Marking user as deleted due to 404 error: $username (ID: $user_id)" -ForegroundColor Yellow
+                $updateQuery = "UPDATE Usernames SET deleted = 1, last_fetch_date = '$currentDate' WHERE user_id = $user_id"
                 Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
             }
         }
