@@ -22,6 +22,7 @@ param (
 . "$PSScriptRoot/Functions.ps1"
 $AbsoluteConfigPath = Resolve-Path -Path $GalleryDlConfigLocation
 $AbsoluteCachePath = Resolve-Path -Path $CacheFilePath
+$AbsoluteCookiePath = Resolve-Path -Path $CookieFilePath
 #endregion
 ##########################################################################
 #region Helper Functions
@@ -263,7 +264,7 @@ function Invoke-PostDL {
 			$currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
 			
 			Write-Host "`nProcessing post: $Label" -ForegroundColor Blue
-            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --filter 'datetime($dateFilter) <= date or terminate()' "
+            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.pixiv.cookies=`"$AbsoluteCookiePath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --filter 'datetime($dateFilter) <= date or terminate()' "
             if ($CreateMetadataJson) {
                 $command += "--write-info-json "
                 $command += "-P 'metadata@post' "
@@ -455,6 +456,7 @@ function Download-Post {
 ##########################################################################
                 $gdlArgs = @(
                     "--config", $AbsoluteConfigPath,
+                    "-o", "extractor.pixiv.cookies=$AbsoluteCookiePath",
                     "-o", "cache.file=$AbsoluteCachePath",
                     "-d", $galleryChapterFolder,
                     "-f", $gdlFilenameFormat,
