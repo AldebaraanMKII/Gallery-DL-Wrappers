@@ -682,6 +682,9 @@ Create-Database-If-It-Doesnt-Exist
 Test-Modules
 ##########################################################################
 if ($Function) {
+	# Start logging
+	$CurrentDate = Get-Date -Format "yyyyMMdd_HHmmss"
+	Start-Transcript -Path "$PSScriptRoot/logs/Pixiv_$($CurrentDate).log" -Append
     switch ($Function) {
         'Invoke-PostDL' { Invoke-PostDL }
         'Import-PostInfo' { Import-PostInfo }
@@ -702,6 +705,7 @@ if ($Function) {
         'Mark-FavoritePosts' { Mark-FavoritePosts }
         default { Write-Host "Invalid function name: $Function" -ForegroundColor Red }
     }
+	Stop-Transcript
     [console]::beep()
     Pause
 ##########################################################################
@@ -709,7 +713,10 @@ if ($Function) {
     while ($true) {
         Show-Menu
         $choice = Read-Host "Please select an option"
-
+		
+		# Start logging
+		$CurrentDate = Get-Date -Format "yyyyMMdd_HHmmss"
+		Start-Transcript -Path "$PSScriptRoot/logs/Pixiv_$($CurrentDate).log" -Append
         switch ($choice) {
             '1' { Invoke-PostDL }
             '2' { Import-PostInfo }
@@ -720,6 +727,7 @@ if ($Function) {
             '5' { Mark-FavoritePosts }
             'q' { return }
         }
+		Stop-Transcript
         [console]::beep()
         Pause
     }

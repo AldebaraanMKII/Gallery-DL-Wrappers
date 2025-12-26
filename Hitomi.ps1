@@ -692,6 +692,9 @@ Create-Database-If-It-Doesnt-Exist
 Test-Modules
 ##########################################################################
 if ($Function) {
+	# Start logging
+	$CurrentDate = Get-Date -Format "yyyyMMdd_HHmmss"
+	Start-Transcript -Path "$PSScriptRoot/logs/Hitomi_$($CurrentDate).log" -Append
     switch ($Function) {
         'Invoke-GalleryDL' { Invoke-GalleryDL }
         'Import-GalleryInfo' { Import-GalleryInfo }
@@ -712,6 +715,7 @@ if ($Function) {
         'Mark-Favorites' { Mark-Favorites }
         default { Write-Host "Invalid function name: $Function" -ForegroundColor Red }
     }
+	Stop-Transcript
     [console]::beep()
     Pause
 ##########################################################################
@@ -720,6 +724,9 @@ if ($Function) {
         Show-Menu
         $choice = Read-Host "Please select an option"
 
+		# Start logging
+		$CurrentDate = Get-Date -Format "yyyyMMdd_HHmmss"
+		Start-Transcript -Path "$PSScriptRoot/logs/Hitomi_$($CurrentDate).log" -Append
         switch ($choice) {
             '1' { Invoke-GalleryDL }
             '2' { Import-GalleryInfo }
@@ -730,6 +737,7 @@ if ($Function) {
             '5' { Mark-Favorites }
             'q' { return }
         }
+		Stop-Transcript
         [console]::beep()
         Pause
     }
