@@ -8,5 +8,6 @@
 *.7z
 *.zip
 *.rar
-
+# Ignore others
+*.csv
 

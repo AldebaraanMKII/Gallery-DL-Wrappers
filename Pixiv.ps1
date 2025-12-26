@@ -157,7 +157,8 @@ function Add-Metadata-To-Database {
             }
             $fixed_Title = $jsonContent.title -replace "'", "''"
             $fixed_user_name = $jsonContent.user.name -replace "'", "''"
-            $fixed_tags = ($jsonContent.tags -join ', ') -replace "'", "''"
+            $filteredTags = $jsonContent.tags | Where-Object { $_ -ne "R-18" }
+            $fixed_tags = ($filteredTags -join ', ') -replace "'", "''"
             $fixed_caption = $jsonContent.caption -replace "'", "''"
             $FixedDirectoryLabel = $DirectoryLabel -replace "'", "''"
             $insertData = @{
