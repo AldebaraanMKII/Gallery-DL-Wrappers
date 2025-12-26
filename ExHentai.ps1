@@ -757,7 +757,6 @@ function Search-Database {
 }
 #endregion
 ##########################################################################
-
 #region Main Menu
 function Show-Menu {
     # Clear-Host
@@ -770,10 +769,10 @@ function Show-Menu {
 	Write-Color "Q. ", "Quit" -Color Green, Green
     Write-Host "============================================================" -ForegroundColor Green
 }
-
+##########################################################################
 Create-Database-If-It-Doesnt-Exist
 Test-Modules
-
+##########################################################################
 if ($Function) {
     switch ($Function) {
         'Invoke-GalleryDL' { Invoke-GalleryDL }
@@ -795,8 +794,10 @@ if ($Function) {
         'Mark-Favorites' { Mark-Favorites }
         default { Write-Host "Invalid function name: $Function" -ForegroundColor Red }
     }
-}
-else {
+    [console]::beep()
+    Pause
+##########################################################################
+} else {
     while ($true) {
         Show-Menu
         $choice = Read-Host "Please select an option"
