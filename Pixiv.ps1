@@ -244,24 +244,32 @@ function Invoke-PostDL {
             $username = $Label # Using Label as username
             $match = [regex]::Match($URL, 'pixiv\.net\/en\/users\/(\d+)')
             $user_id = if ($match.Success) { [int]$match.Groups[1].Value } else { $null }
-
-            $lastFetchDateQuery = "SELECT last_fetch_date FROM Usernames WHERE user_id = $user_id"
-            $lastFetchDate = (Invoke-SqliteQuery -DataSource $DatabasePath -Query $lastFetchDateQuery).last_fetch_date
-
-            if (-not $lastFetchDate) {
-                $dateFilter = '2000, 1, 1, 0, 0, 0'
-            } else {
-                $date = [datetime]::ParseExact($lastFetchDate, "yyyy-MM-dd HH:mm:ss", $null)
-                $dateFilter = "$($date.Year), $($date.Month), $($date.Day), $($date.Hour), $($date.Minute), $($date.Second)"
-
-                # Check if enough time has passed since last fetch
-                $timeSinceLastFetch = (New-TimeSpan -Start $date -End (Get-Date)).TotalSeconds
-                if ($timeSinceLastFetch -lt $GalleryDLMetadataCooldownSeconds) {
-                    Write-Host "Skipping $Label. Last fetch was $($timeSinceLastFetch) seconds ago, which is less than the $($GalleryDLMetadataCooldownSeconds) second cooldown." -ForegroundColor Yellow
-                    continue # Skip to the next item in the UrlList
-                }
-            }
+##########################################################################
+            $Query = "SELECT deleted FROM Usernames WHERE user_id = $user_id"
+            $deleted = (Invoke-SqliteQuery -DataSource $DatabasePath -Query $Query).deleted
 			
+            if ($deleted -eq 0) {
+				$Query = "SELECT last_fetch_date FROM Usernames WHERE user_id = $user_id"
+				$lastFetchDate = (Invoke-SqliteQuery -DataSource $DatabasePath -Query $Query).last_fetch_date
+				
+				if (-not $lastFetchDate) {
+					$dateFilter = '2000, 1, 1, 0, 0, 0'
+				} else {
+					$date = [datetime]::ParseExact($lastFetchDate, "yyyy-MM-dd HH:mm:ss", $null)
+					$dateFilter = "$($date.Year), $($date.Month), $($date.Day), $($date.Hour), $($date.Minute), $($date.Second)"
+	
+					# Check if enough time has passed since last fetch
+					$timeSinceLastFetch = (New-TimeSpan -Start $date -End (Get-Date)).TotalSeconds
+					if ($timeSinceLastFetch -lt $GalleryDLMetadataCooldownSeconds) {
+						Write-Host "Skipping $Label. Last fetch was $($timeSinceLastFetch) seconds ago, which is less than the $($GalleryDLMetadataCooldownSeconds) second cooldown." -ForegroundColor Yellow
+						continue # Skip to the next item in the UrlList
+					}
+				}
+			} else {
+				Write-Host "Skipping deleted user $Label." -ForegroundColor Yellow
+				continue # Skip to the next item in the UrlList
+			}
+##########################################################################
 			$currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
 			
 			Write-Host "`nProcessing: $Label" -ForegroundColor Blue
