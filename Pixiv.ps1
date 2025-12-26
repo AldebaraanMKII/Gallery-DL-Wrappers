@@ -140,8 +140,10 @@ function Add-Metadata-To-Database {
         [string]$DatabasePath,
         [string]$DirectoryLabel
     )
-    Write-Host "Adding metadata to database..." -ForegroundColor Blue
+    Write-Host "Preparing posts for database insertion..." -ForegroundColor Blue
     $infoFiles = Get-ChildItem -Path $MetadataDirectory -Filter "*.json" -Recurse
+    $insertQueries = @()
+
     foreach ($file in $infoFiles) {
         try {
             $jsonContent = Get-Content -LiteralPath $file.FullName | ConvertFrom-Json
@@ -189,13 +191,21 @@ function Add-Metadata-To-Database {
                     "'$($_.Value)'"
                 }
             }) -join ', '
-            $insertQuery = "INSERT INTO Posts ($columns) VALUES ($values)"
-            Invoke-SqliteQuery -DataSource $DatabasePath -Query $insertQuery
-            Write-Host "Successfully inserted post with ID $($jsonContent.id) into the database." -ForegroundColor Green
+            $insertQueries += "INSERT INTO Posts ($columns) VALUES ($values);"
+            Write-Host "Found new post $($jsonContent.id)..." -ForegroundColor Green
         }
         catch {
             Write-Host "Error: An error occurred while processing file '$($file.FullName)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
         }
+    }
+
+    if ($insertQueries.Count -gt 0) {
+        Write-Host "Executing transaction to insert $($insertQueries.Count) posts..." -ForegroundColor Blue
+        $transactionQuery = "BEGIN TRANSACTION;`n" + ($insertQueries -join "`n") + "`nCOMMIT;"
+        Invoke-SqliteQuery -DataSource $DatabasePath -Query $transactionQuery
+        Write-Host "Successfully inserted $($insertQueries.Count) new posts into the database." -ForegroundColor Green
+    } else {
+        Write-Host "No new posts to insert into the database." -ForegroundColor Yellow
     }
 }
 ##########################################################################

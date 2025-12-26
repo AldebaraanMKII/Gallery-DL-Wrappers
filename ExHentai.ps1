@@ -223,8 +223,10 @@ function Add-Metadata-To-Database {
         [string]$DatabasePath,
         [string]$DirectoryLabel
     )
-    Write-Host "Adding metadata to database..." -ForegroundColor Blue
+    Write-Host "Preparing galleries for database insertion..." -ForegroundColor Blue
     $infoFiles = Get-ChildItem -Path $MetadataDirectory -Filter "*.json" -Recurse
+    $insertQueries = @()
+
     foreach ($file in $infoFiles) {
         try {
             $jsonContent = Get-Content -LiteralPath $file.FullName | ConvertFrom-Json
@@ -284,13 +286,21 @@ function Add-Metadata-To-Database {
                     "'$($_.Value)'"
                 }
             }) -join ', '
-            $insertQuery = "INSERT INTO Galleries ($columns) VALUES ($values)"
-            Invoke-SqliteQuery -DataSource $DatabasePath -Query $insertQuery
-            Write-Host "Successfully inserted gallery with ID $($jsonContent.gid) into the database." -ForegroundColor Green
+            $insertQueries += "INSERT INTO Galleries ($columns) VALUES ($values);"
+            Write-Host "Found new gallery with ID $($jsonContent.gid)..." -ForegroundColor Green
         }
         catch {
             Write-Host "Error: An error occurred while processing file '$($file.FullName)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
         }
+    }
+
+    if ($insertQueries.Count -gt 0) {
+        Write-Host "Executing transaction to insert $($insertQueries.Count) galleries..." -ForegroundColor Blue
+        $transactionQuery = "BEGIN TRANSACTION;`n" + ($insertQueries -join "`n") + "`nCOMMIT;"
+        Invoke-SqliteQuery -DataSource $DatabasePath -Query $transactionQuery
+        Write-Host "Successfully inserted $($insertQueries.Count) new galleries into the database." -ForegroundColor Green
+    } else {
+        Write-Host "No new galleries to insert into the database." -ForegroundColor Yellow
     }
 }
 ##########################################################################
