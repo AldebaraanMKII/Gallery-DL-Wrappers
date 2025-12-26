@@ -237,7 +237,7 @@ function Add-Metadata-To-Database {
             $checkQuery = "SELECT 1 FROM Galleries WHERE gid = $($jsonContent.gid)"
             $exists = Invoke-SqliteQuery -DataSource $DatabasePath -Query $checkQuery
             if ($exists) {
-                Write-Host "Gallery with ID $($jsonContent.gid) already exists in the database. Skipping." -ForegroundColor Yellow
+                Write-Host "(Skip) Gallery ID $($jsonContent.gid) already exists in the database." -ForegroundColor Yellow
                 continue
             }
             

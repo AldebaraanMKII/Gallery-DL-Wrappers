@@ -154,7 +154,7 @@ function Add-Metadata-To-Database {
             $checkQuery = "SELECT 1 FROM Posts WHERE post_id = $($jsonContent.id)"
             $exists = Invoke-SqliteQuery -DataSource $DatabasePath -Query $checkQuery
             if ($exists) {
-                Write-Host "Post with ID $($jsonContent.id) already exists in the database. Skipping." -ForegroundColor Yellow
+                Write-Host "(Skip) Post ID $($jsonContent.id) already exists in the database." -ForegroundColor Yellow
                 continue
             }
             $fixed_Title = $jsonContent.title -replace "'", "''"
