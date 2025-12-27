@@ -430,7 +430,33 @@ function Download-Post {
                 $sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
                 
                 $galleryMainFolder = Join-Path -Path $DownloadPath -ChildPath $sanitizedDirectoryName
-                $galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
+                $galleryChapterFolder = if ($TachiyomiCompatibility) { 
+                    # Resolve chapter folder path using PowerShell
+                    $psResolvedChapterFolder = $TachiyomiChapterFolderVariable
+                    foreach ($prop in $post.PSObject.Properties) {
+                        if ($prop.Name -eq 'date') {
+                            $match = [regex]::Match($psResolvedChapterFolder, '%date_([^%]+)%')
+                            if ($match.Success) {
+                                $dateFormat = $match.Groups[1].Value
+                                $formattedDate = (Get-Date $post.date).ToString($dateFormat)
+                                $psResolvedChapterFolder = $psResolvedChapterFolder -replace $match.Value, $formattedDate
+                            }
+                        } else {
+                            $placeholder = "%$($prop.Name)%"
+                            $psResolvedChapterFolder = $psResolvedChapterFolder -replace $placeholder, $prop.Value
+                            if ($prop.Name -eq 'post_id') {
+                                $psResolvedChapterFolder = $psResolvedChapterFolder -replace '%id%', $prop.Value
+                            }
+                        }
+                    }
+                    $unixTimestamp = [long]([datetime]::Parse($post.date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+                    $psResolvedChapterFolder = $psResolvedChapterFolder -replace '%unix_timestamp%', $unixTimestamp
+
+                    $sanitizedChapterFolderName = $psResolvedChapterFolder -replace $regex, ''
+                    Join-Path -Path $galleryMainFolder -ChildPath $sanitizedChapterFolderName
+                } else { 
+                    $galleryMainFolder 
+                }
 
                 # Prepare filename format for gallery-dl
                 # First, resolve all placeholders that can be resolved from the database
