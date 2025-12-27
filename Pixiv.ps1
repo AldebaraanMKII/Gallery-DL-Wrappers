@@ -210,30 +210,42 @@ function Add-Metadata-To-Database {
 }
 ##########################################################################
 function Create-Database-If-It-Doesnt-Exist {
-	if (-not (Test-Path -Path $DatabasePath)) {
-		$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS Usernames (user_id INTEGER PRIMARY KEY, username TEXT NOT NULL, last_fetch_date TEXT, deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1)));"
-		Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
-	
-		$createTableQuery = "CREATE TABLE IF NOT EXISTS Posts (
-			post_id INTEGER PRIMARY KEY,
-			title TEXT,
-			type TEXT,
-			user_name TEXT,
-			user_id INTEGER,
-			date TEXT,
-			caption TEXT,
-			tags TEXT,
-			page_count INTEGER,
-			sanity_level INTEGER,
-			illust_ai_type INTEGER,
-			illust_book_style INTEGER,
-			rating TEXT,
-			downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
-			favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
-			deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
-		);"
-		Invoke-SqliteQuery -DataSource $DatabasePath -Query $createTableQuery
+	$dbExisted = Test-Path -Path $DatabasePath
+
+	# Ensure Usernames table exists
+	$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS Usernames (user_id INTEGER PRIMARY KEY, username TEXT NOT NULL, last_fetch_date TEXT, deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1)));"
+	Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
+
+	# Ensure Posts table exists
+	$createTableQuery = "CREATE TABLE IF NOT EXISTS Posts (
+		post_id INTEGER PRIMARY KEY,
+		title TEXT,
+		type TEXT,
+		user_name TEXT,
+		user_id INTEGER,
+		date TEXT,
+		caption TEXT,
+		tags TEXT,
+		page_count INTEGER,
+		sanity_level INTEGER,
+		illust_ai_type INTEGER,
+		illust_book_style INTEGER,
+		rating TEXT,
+		downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
+		favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
+		deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
+	);"
+	Invoke-SqliteQuery -DataSource $DatabasePath -Query $createTableQuery
+
+	if (-not $dbExisted) {
 		Write-Host "Database created at: $DatabasePath" -ForegroundColor Green
+	}
+    
+    # Add profile_image column to Usernames table if it doesn't exist
+	$columns = Invoke-SqliteQuery -DataSource $DatabasePath -Query "PRAGMA table_info(Usernames);"
+	if ($columns -and -not ($columns.name -contains 'profile_image')) {
+		Invoke-SqliteQuery -DataSource $DatabasePath -Query "ALTER TABLE Usernames ADD COLUMN profile_image TEXT;"
+		Write-Host "Upgraded database: Added 'profile_image' column to Usernames table." -ForegroundColor Green
 	}
 }
 ##########################################################################
@@ -300,6 +312,19 @@ function Invoke-PostDL {
             if ($result -eq 'success') {
                 $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, last_fetch_date, deleted) VALUES ($user_id, '$username', '$currentDate', 0);"
                 Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+                
+                # now update profile_image if needed
+                $profileImageUrl = $null
+                $metadataTempDir = Join-Path -Path $DownloadPath -ChildPath "MetadataTemp\$Label"
+                $firstJsonFile = Get-ChildItem -Path $metadataTempDir -Filter "*.json" -Recurse | Select-Object -First 1
+                if ($firstJsonFile) {
+                    $jsonContent = Get-Content -LiteralPath $firstJsonFile.FullName | ConvertFrom-Json
+                    if ($jsonContent.user.profile_image_urls.medium) {
+                        $profileImageUrl = $jsonContent.user.profile_image_urls.medium
+                        $updateProfileImageQuery = "UPDATE Usernames SET profile_image = '$profileImageUrl' WHERE user_id = $user_id"
+                        Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateProfileImageQuery
+                    }
+                }
             } elseif ($result -eq 'not_found') {
                 Write-Host "Marking as deleted due to 404 error: $username (ID: $user_id)" -ForegroundColor Yellow
                 $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, last_fetch_date, deleted) VALUES ($user_id, '$username', '$currentDate', 1);"
@@ -532,18 +557,27 @@ function Download-Post {
                         New-DetailsJson -Post $post -GalleryMainFolder $galleryMainFolder -GalleryChapterFolder $galleryChapterFolder
                         New-ComicInfoXml -Post $post -DestinationPath $galleryChapterFolder
 						
-						# Get the first image file in the folder and set it as cover
-						$firstImage = Get-ChildItem -LiteralPath  $GalleryChapterFolder -Recurse -File |
-							Where-Object { $_.Extension -match '\.(jpg|jpeg|png|gif|webp|avif|jxl)$' } |
-							Select-Object -First 1
-						if ($firstImage) {
-							$coverPath = Join-Path -Path $GalleryMainFolder -ChildPath "cover$($firstImage.Extension)"
-							Copy-Item -LiteralPath $firstImage.FullName -Destination $coverPath -Force
-							$CoverName = "cover$($firstImage.Extension)"
-							Write-Host "Created $CoverName." -ForegroundColor Green
-						} else {
-							Write-Host "Found no image in $GalleryChapterFolder to create a cover with" -ForegroundColor Yellow
-						}
+                        # Download profile image as cover
+                        $profileImageUrl = (Invoke-SqliteQuery -DataSource $DatabasePath -Query "SELECT profile_image FROM Usernames WHERE user_id = $($post.user_id)").profile_image
+                        if (-not ([string]::IsNullOrEmpty($profileImageUrl))) {
+                            $coverArgs = @(
+                                "--config", $AbsoluteConfigPath,
+                                "-o", "extractor.pixiv.cookies=$AbsoluteCookiePath",
+                                "-o", "cache.file=$AbsoluteCachePath",
+                                "-d", $galleryMainFolder,
+                                "-f", "cover.{extension}",
+                                $profileImageUrl
+                            )
+                            Write-Host "Downloading cover image..." -ForegroundColor Cyan
+                            & $GalleryDLPath $coverArgs
+                            if ($LASTEXITCODE -eq 0) {
+                                Write-Host "Successfully downloaded cover image." -ForegroundColor Green
+                            } else {
+                                Write-Host "Failed to download cover image. Exit code: $LASTEXITCODE" -ForegroundColor Yellow
+                            }
+                        } else {
+                            Write-Host "No profile image URL found for user $($post.user_name). Skipping cover download." -ForegroundColor Yellow
+                        }
                     }
 ##########################################################################
                     $updateQuery = "UPDATE Posts SET downloaded = 1 WHERE post_id = $postId"
