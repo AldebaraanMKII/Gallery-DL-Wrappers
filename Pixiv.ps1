@@ -560,20 +560,26 @@ function Download-Post {
                         # Download profile image as cover
                         $profileImageUrl = (Invoke-SqliteQuery -DataSource $DatabasePath -Query "SELECT profile_image FROM Usernames WHERE user_id = $($post.user_id)").profile_image
                         if (-not ([string]::IsNullOrEmpty($profileImageUrl))) {
-                            $coverArgs = @(
-                                "--config", $AbsoluteConfigPath,
-                                "-o", "extractor.pixiv.cookies=$AbsoluteCookiePath",
-                                "-o", "cache.file=$AbsoluteCachePath",
-                                "-d", $galleryMainFolder,
-                                "-f", "cover.{extension}",
-                                $profileImageUrl
-                            )
-                            Write-Host "Downloading cover image..." -ForegroundColor Cyan
-                            & $GalleryDLPath $coverArgs
-                            if ($LASTEXITCODE -eq 0) {
-                                Write-Host "Successfully downloaded cover image." -ForegroundColor Green
+                            $existingCover = Get-ChildItem -Path $galleryMainFolder -Filter "cover.*" | Select-Object -First 1
+                            if ($existingCover) {
+                                Write-Host "Cover image already exists: $($existingCover.Name). Skipping download." -ForegroundColor Yellow
                             } else {
-                                Write-Host "Failed to download cover image. Exit code: $LASTEXITCODE" -ForegroundColor Yellow
+                                $coverArgs = @(
+                                    "--config", $AbsoluteConfigPath,
+                                    "-o", "extractor.pixiv.cookies=$AbsoluteCookiePath",
+                                    "-o", "cache.file=$AbsoluteCachePath",
+                                    "-d", $galleryMainFolder,
+                                    "-f", "cover.{extension}",
+                                    "-o", "directory=.",
+                                    $profileImageUrl
+                                )
+                                Write-Host "Downloading cover image..." -ForegroundColor Cyan
+                                & $GalleryDLPath $coverArgs
+                                if ($LASTEXITCODE -eq 0) {
+                                    Write-Host "Successfully downloaded cover image." -ForegroundColor Green
+                                } else {
+                                    Write-Host "Failed to download cover image. Exit code: $LASTEXITCODE" -ForegroundColor Yellow
+                                }
                             }
                         } else {
                             Write-Host "No profile image URL found for user $($post.user_name). Skipping cover download." -ForegroundColor Yellow
