@@ -567,7 +567,6 @@ function Download-Gallery {
                 }
                 $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%id%', $gallery.gid
                 $gdlMetadataFilenameFormat += ".json"
-
                 #endregion
 ##########################################################################
                 $gdlArgs = @(
