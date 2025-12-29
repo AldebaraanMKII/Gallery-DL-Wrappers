@@ -269,6 +269,10 @@ function Create-Database-If-It-Doesnt-Exist {
 	}
 }
 ##########################################################################
+#endregion
+##########################################################################
+#region MainFunctions
+##########################################################################
 function Invoke-GalleryDL {
     <#
     .SYNOPSIS
@@ -299,9 +303,9 @@ function Invoke-GalleryDL {
                 }
             }
 			
-            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --filter 'datetime($dateFilter) <= date or terminate()' "
+            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' "
             if ($CreateMetadataJson) {
-                $command += "--write-info-json "
+                # $command += "--write-info-json "
                 $command += "-P 'metadata@post' "
                 # $command += "-P 'metadata@finalize' "
                 $command += "-O filename='({gallery_id}) {title}.json' "
@@ -493,7 +497,7 @@ function Download-Gallery {
                     "-o", "directory=."
                 )
                 if ($CreateMetadataJson) {
-                    $gdlArgs += "--write-info-json"
+                    # $gdlArgs += "--write-info-json"
                     $gdlArgs += "-P", "metadata@post"
                     $gdlArgs += "-O", "filename=$gdlMetadataFilenameFormat"
                 }

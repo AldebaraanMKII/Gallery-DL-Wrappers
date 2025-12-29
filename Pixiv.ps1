@@ -248,6 +248,9 @@ function Create-Database-If-It-Doesnt-Exist {
 		Write-Host "Upgraded database: Added 'profile_image' column to Usernames table." -ForegroundColor Green
 	}
 }
+#endregion
+##########################################################################
+#region MainFunctions
 ##########################################################################
 function Invoke-PostDL {
     <#
@@ -267,37 +270,44 @@ function Invoke-PostDL {
             $match = [regex]::Match($URL, 'pixiv\.net\/en\/users\/(\d+)')
             $user_id = if ($match.Success) { [int]$match.Groups[1].Value } else { $null }
 ##########################################################################
-            $Query = "SELECT deleted FROM Usernames WHERE user_id = $user_id"
-            $deleted = (Invoke-SqliteQuery -DataSource $DatabasePath -Query $Query).deleted
-			
-            if ($deleted -eq 0) {
-				$Query = "SELECT last_fetch_date FROM Usernames WHERE user_id = $user_id"
-				$lastFetchDate = (Invoke-SqliteQuery -DataSource $DatabasePath -Query $Query).last_fetch_date
-				
-				if (-not $lastFetchDate) {
-					$dateFilter = '2000, 1, 1, 0, 0, 0'
-				} else {
-					$date = [datetime]::ParseExact($lastFetchDate, "yyyy-MM-dd HH:mm:ss", $null)
-					$dateFilter = "$($date.Year), $($date.Month), $($date.Day), $($date.Hour), $($date.Minute), $($date.Second)"
-	
-					# Check if enough time has passed since last fetch
-					$timeSinceLastFetch = (New-TimeSpan -Start $date -End (Get-Date)).TotalSeconds
-					if ($timeSinceLastFetch -lt $GalleryDLMetadataCooldownSeconds) {
-						Write-Host "Skipping $Label. Last fetch was $($timeSinceLastFetch) seconds ago, which is less than the $($GalleryDLMetadataCooldownSeconds) second cooldown." -ForegroundColor Yellow
-						continue # Skip to the next item in the UrlList
-					}
-				}
-			} else {
-				Write-Host "Skipping deleted user $Label." -ForegroundColor Yellow
-				continue # Skip to the next item in the UrlList
-			}
+            # Fetch both fields in one query
+            $Query = "SELECT deleted, last_fetch_date FROM Usernames WHERE user_id = $user_id"
+            $result = Invoke-SqliteQuery -DataSource $DatabasePath -Query $Query
+            
+            if (-not $result) {
+                Write-Host "User $Label not found in database. Adding..." -ForegroundColor Yellow
+                # Handle as a new user (no cooldown, default date)
+                $dateFilter = '2000, 1, 1, 0, 0, 0'
+            } else {
+                $deleted = $result.deleted
+                if ($deleted -eq 0) {
+                    $lastFetchDate = $result.last_fetch_date
+            
+                    if (-not $lastFetchDate) {
+                        $dateFilter = '2000, 1, 1, 0, 0, 0'
+                    } else {
+                        $date = [datetime]::ParseExact($lastFetchDate, "yyyy-MM-dd HH:mm:ss", $null)
+                        $dateFilter = "$($date.Year), $($date.Month), $($date.Day), $($date.Hour), $($date.Minute), $($date.Second)"
+            
+                        # Check cooldown
+                        $timeSinceLastFetch = (New-TimeSpan -Start $date -End (Get-Date)).TotalSeconds
+                        if ($timeSinceLastFetch -lt $GalleryDLMetadataCooldownSeconds) {
+                            Write-Host "Skipping $Label. Last fetch was $($timeSinceLastFetch) seconds ago, which is less than the $GalleryDLMetadataCooldownSeconds second cooldown." -ForegroundColor Yellow
+                            continue
+                        }
+                    }
+                } else {
+                    Write-Host "Skipping deleted user $Label." -ForegroundColor Yellow
+                    continue
+                }
+            }
 ##########################################################################
 			$currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
 			
 			Write-Host "`nProcessing: $Label" -ForegroundColor Blue
-            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.pixiv.cookies=`"$AbsoluteCookiePath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --filter 'datetime($dateFilter) <= date or terminate()' "
+            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.pixiv.cookies=`"$AbsoluteCookiePath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' "
             if ($CreateMetadataJson) {
-                $command += "--write-info-json "
+                # $command += "--write-info-json "
                 $command += "-P 'metadata@post' "
                 $command += "-O filename='[{user['name']}] ({id}) {title}.json' "
             }
@@ -309,6 +319,7 @@ function Invoke-PostDL {
             Invoke-Expression -Command $command
             $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
             # $result = 'success'
+##########################################################################
             if ($result -eq 'success') {
                 $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, last_fetch_date, deleted) VALUES ($user_id, '$username', '$currentDate', 0);"
                 Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
@@ -539,7 +550,7 @@ function Download-Post {
                     "-o", "directory=."
                 )
                 if ($CreateMetadataJson) {
-                    $gdlArgs += "--write-info-json"
+                    # $gdlArgs += "--write-info-json"
                     $gdlArgs += "-P", "metadata@post"
                     $gdlArgs += "-O", "filename=$gdlMetadataFilenameFormat"
                 }
