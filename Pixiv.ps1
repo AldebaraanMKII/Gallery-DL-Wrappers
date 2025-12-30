@@ -266,7 +266,7 @@ function Invoke-PostDL {
             # Use the global $DownloadPath from (config) Pixiv.ps1
 
             # Extract username and user_id from the URL or Label
-            $username = $Label # Using Label as username
+            $username = $Label.Split(' ')[0] # Using Label as username
             $match = [regex]::Match($URL, 'pixiv\.net\/en\/users\/(\d+)')
             $user_id = if ($match.Success) { [int]$match.Groups[1].Value } else { $null }
 ##########################################################################
@@ -311,6 +311,7 @@ function Invoke-PostDL {
                 $command += "-P 'metadata@post' "
                 $command += "-O filename='[{user['name']}] ({id}) {title}.json' "
                 $command += "-O exclude='[`"frames`"]' "
+                # $command += "--post-range 1 "
             }
             $command += "--no-download `"$URL`""
 			
@@ -325,11 +326,27 @@ function Invoke-PostDL {
                 # now update profile_image if needed
                 $profileImageUrl = $null
                 $metadataTempDir = Join-Path -Path $DownloadPath -ChildPath "MetadataTemp\$Label"
-######################## Profile image
+######################## 
                 $firstJsonFile = Get-ChildItem -Path $metadataTempDir -Filter "*.json" -Recurse | Select-Object -First 1
                 if ($firstJsonFile) {
                     $jsonContent = Get-Content -LiteralPath $firstJsonFile.FullName | ConvertFrom-Json
-                    #found
+                    #update username with actual username if it uses the the ID as label/username
+                    if ($jsonContent.user.name) {
+                        $username = $jsonContent.user.name
+                        if ($Label -eq $user_id) {
+                            $username = $jsonContent.user.name
+                            # Update the label in the config file
+                            $configPath = "$PSScriptRoot/(config) Pixiv.ps1"
+                            $configContent = Get-Content -Path $configPath -Raw
+                            $oldEntry = "@(`"$Label`", `"https://www.pixiv.net/en/users/$user_id`")"
+                            $newEntry = "@(`"$username`", `"https://www.pixiv.net/en/users/$user_id`")"
+                            $configContent = $configContent -replace [regex]::Escape($oldEntry), $newEntry
+                            Set-Content -Path $configPath -Value $configContent
+                            Write-Host "Updated username in config file for user ID $user_id to $username" -ForegroundColor Green
+                        }
+                    }
+##########################################################################
+                    #Profile image found
                     if ($jsonContent.user.profile_image_urls.medium) {
                         $profileImageUrl = $jsonContent.user.profile_image_urls.medium
                         $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, profile_image, last_fetch_date, deleted) VALUES ($user_id, '$username', '$profileImageUrl', '$currentDate', 0);"
