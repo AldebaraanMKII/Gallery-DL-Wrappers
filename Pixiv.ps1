@@ -118,7 +118,7 @@ function Archive-Metadata-Files {
     if ((Get-ChildItem -Path $MetadataDirectory -ErrorAction SilentlyContinue).Count -gt 0) {
         if (Get-Command 7z -ErrorAction SilentlyContinue) {
             Write-Host "Archiving metadata files to $archiveName..." -ForegroundColor Blue
-            $process = Start-Process 7z -ArgumentList "a", "-t7z", "`"$archivePathName`"", "`"$($MetadataDirectory)\*`"" -Wait -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\7z_out.txt" 
+            $process = Start-Process 7z -ArgumentList "a", "-t7z", "`"$archivePathName`"", "`"$($MetadataDirectory)`"" -Wait -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\7z_out.txt" 
             if ($process.ExitCode -eq 0) {
                 Write-Host "Successfully created archive: $archivePathName" -ForegroundColor Green
             } else {
@@ -213,7 +213,7 @@ function Create-Database-If-It-Doesnt-Exist {
 	$dbExisted = Test-Path -Path $DatabasePath
 
 	# Ensure Usernames table exists
-	$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS Usernames (user_id INTEGER PRIMARY KEY, username TEXT NOT NULL, last_fetch_date TEXT, deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1)));"
+	$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS Usernames (user_id INTEGER PRIMARY KEY, username TEXT NOT NULL, profile_image TEXT, last_fetch_date TEXT, deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1)));"
 	Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
 
 	# Ensure Posts table exists
@@ -310,6 +310,7 @@ function Invoke-PostDL {
                 # $command += "--write-info-json "
                 $command += "-P 'metadata@post' "
                 $command += "-O filename='[{user['name']}] ({id}) {title}.json' "
+                $command += "-O exclude='[`"frames`"]' "
             }
             $command += "--no-download `"$URL`""
 			
@@ -321,21 +322,25 @@ function Invoke-PostDL {
             # $result = 'success'
 ##########################################################################
             if ($result -eq 'success') {
-                $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, last_fetch_date, deleted) VALUES ($user_id, '$username', '$currentDate', 0);"
-                Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
-                
                 # now update profile_image if needed
                 $profileImageUrl = $null
                 $metadataTempDir = Join-Path -Path $DownloadPath -ChildPath "MetadataTemp\$Label"
+######################## Profile image
                 $firstJsonFile = Get-ChildItem -Path $metadataTempDir -Filter "*.json" -Recurse | Select-Object -First 1
                 if ($firstJsonFile) {
                     $jsonContent = Get-Content -LiteralPath $firstJsonFile.FullName | ConvertFrom-Json
+                    #found
                     if ($jsonContent.user.profile_image_urls.medium) {
                         $profileImageUrl = $jsonContent.user.profile_image_urls.medium
-                        $updateProfileImageQuery = "UPDATE Usernames SET profile_image = '$profileImageUrl' WHERE user_id = $user_id"
-                        Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateProfileImageQuery
+                        $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, profile_image, last_fetch_date, deleted) VALUES ($user_id, '$username', '$profileImageUrl', '$currentDate', 0);"
+                        Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+                    #not found
+                    } else {
+                        $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, profile_image, last_fetch_date, deleted) VALUES ($user_id, '$username', NULL, '$currentDate', 0);"
+                        Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
                     }
                 }
+##########################################################################
             } elseif ($result -eq 'not_found') {
                 Write-Host "Marking as deleted due to 404 error: $username (ID: $user_id)" -ForegroundColor Yellow
                 $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, last_fetch_date, deleted) VALUES ($user_id, '$username', '$currentDate', 1);"
@@ -553,6 +558,7 @@ function Download-Post {
                     # $gdlArgs += "--write-info-json"
                     $gdlArgs += "-P", "metadata@post"
                     $gdlArgs += "-O", "filename=$gdlMetadataFilenameFormat"
+                    $gdlArgs += "-O", "exclude='[`"frames`"]'"
                 }
 				
 				$gdlArgs += $postUrl

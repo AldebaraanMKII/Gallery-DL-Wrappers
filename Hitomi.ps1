@@ -149,7 +149,7 @@ function Archive-Metadata-Files {
     if ((Get-ChildItem -Path $MetadataDirectory -ErrorAction SilentlyContinue).Count -gt 0) {
         if (Get-Command 7z -ErrorAction SilentlyContinue) {
             Write-Host "Archiving metadata files to $archiveName..." -ForegroundColor Blue
-            $process = Start-Process 7z -ArgumentList "a", "-t7z", "`"$archivePathName`"", "`"$($MetadataDirectory)\*`"" -Wait -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\7z_out.txt" 
+            $process = Start-Process 7z -ArgumentList "a", "-t7z", "`"$archivePathName`"", "`"$($MetadataDirectory)`"" -Wait -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\7z_out.txt" 
             if ($process.ExitCode -eq 0) {
                 Write-Host "Successfully created archive: $archivePathName" -ForegroundColor Green
             } else {
@@ -307,8 +307,8 @@ function Invoke-GalleryDL {
             if ($CreateMetadataJson) {
                 # $command += "--write-info-json "
                 $command += "-P 'metadata@post' "
-                # $command += "-P 'metadata@finalize' "
                 $command += "-O filename='({gallery_id}) {title}.json' "
+                $command += "-O exclude='[`"frames`"]' "
             }
             $command += "--no-download --range 0 `"$URL`""
 			
@@ -500,6 +500,7 @@ function Download-Gallery {
                     # $gdlArgs += "--write-info-json"
                     $gdlArgs += "-P", "metadata@post"
                     $gdlArgs += "-O", "filename=$gdlMetadataFilenameFormat"
+                    $gdlArgs += "-O", "exclude='[`"frames`"]'"
                 }
 				
 				$gdlArgs += $galleryUrl
