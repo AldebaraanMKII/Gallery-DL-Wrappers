@@ -275,7 +275,7 @@ function Invoke-PostDL {
             $result = Invoke-SqliteQuery -DataSource $DatabasePath -Query $Query
             
             if (-not $result) {
-                Write-Host "User $Label not found in database. Adding..." -ForegroundColor Yellow
+                Write-Host "`nUser $Label not found in database. Adding..." -ForegroundColor Cyan
                 # Handle as a new user (no cooldown, default date)
                 $dateFilter = '2000, 1, 1, 0, 0, 0'
             } else {
@@ -355,6 +355,11 @@ function Invoke-PostDL {
                     } else {
                         $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, profile_image, last_fetch_date, deleted) VALUES ($user_id, '$username', NULL, '$currentDate', 0);"
                         Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+                    }
+##########################################################################
+                    #change metadata directory name to match actual username
+                    if ($Label -eq $user_id) {
+                        Rename-Item -Path $metadataTempDir -NewName $username
                     }
                 }
 ##########################################################################
