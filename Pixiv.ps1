@@ -272,7 +272,7 @@ function Invoke-PostDL {
             $user_id = if ($match.Success) { [int]$match.Groups[1].Value } else { $null }
 ##########################################################################
             # Fetch both fields in one query
-            $Query = "SELECT deleted, last_fetch_date FROM Usernames WHERE user_id = $user_id"
+            $Query = "SELECT deleted, last_fetch_date, profile_image FROM Usernames WHERE user_id = $user_id"
             $result = Invoke-SqliteQuery -DataSource $DatabasePath -Query $Query
             
             if (-not $result) {
@@ -363,6 +363,16 @@ function Invoke-PostDL {
                     #change metadata directory name to match actual username
                     if ($Label -eq $user_id) {
                         Rename-Item -Path $metadataTempDir -NewName $username
+                    }
+##########################################################################
+                #deal with cases of users with 0 works, thus no json is generated
+                } else {
+                    Write-Host "No new content found for user..." -ForegroundColor Yellow
+                    if (-not $result) {
+                        $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, profile_image, last_fetch_date, deleted) VALUES ($user_id, '$username', NULL, '$currentDate', 0);"
+                    } else {
+                        $profileImageUrl = $result.profile_image
+                        $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, profile_image, last_fetch_date, deleted) VALUES ($user_id, '$username', '$profileImageUrl', '$currentDate', 0);"
                     }
                 }
 ##########################################################################
