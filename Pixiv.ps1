@@ -262,6 +262,7 @@ function Invoke-PostDL {
 
         foreach ($item in $UrlList) {
             $Label = $item[0] -replace "'", ""
+            $Label = ($Label -replace '[\\/:*?"<>|]', '')
             $URL = $item[1]
             # Use the global $DownloadPath from (config) Pixiv.ps1
 
@@ -273,17 +274,17 @@ function Invoke-PostDL {
 ##########################################################################
             # Fetch both fields in one query
             $Query = "SELECT deleted, last_fetch_date, profile_image FROM Usernames WHERE user_id = $user_id"
-            $result = Invoke-SqliteQuery -DataSource $DatabasePath -Query $Query
+            $query_result = Invoke-SqliteQuery -DataSource $DatabasePath -Query $Query
             
-            if (-not $result) {
+            if (-not $query_result) {
                 Write-Host "`nUser $Label not found in database. Adding..." -ForegroundColor Cyan
                 # Handle as a new user (no cooldown, default date)
                 $dateFilter = '2000, 1, 1, 0, 0, 0'
             } else {
 ##########################################################################
-                $deleted = $result.deleted
+                $deleted = $query_result.deleted
                 if ($deleted -eq 0) {
-                    $lastFetchDate = $result.last_fetch_date
+                    $lastFetchDate = $query_result.last_fetch_date
             
                     if (-not $lastFetchDate) {
                         $dateFilter = '2000, 1, 1, 0, 0, 0'
@@ -334,10 +335,10 @@ function Invoke-PostDL {
                     $jsonContent = Get-Content -LiteralPath $firstJsonFile.FullName | ConvertFrom-Json
                     #update username with actual username if it uses the the ID as label/username
                     if ($jsonContent.user.name) {
-                        $username = $jsonContent.user.name
-                        $username = ($username -replace '[\\/:*?"<>|]', '') -replace '[\. ]+$',''   #remove special characters for folder names
                         if ($Label -eq $user_id) {
-                            $username = $jsonContent.user.name
+                            $username = $jsonContent.user.name                        
+                            $username = ($username -replace '[\\/:*?"<>|]', '') -replace '[\. ]+$',''   #remove special characters for folder names
+
                             # Update the label in the config file
                             $configPath = "$PSScriptRoot/(config) Pixiv.ps1"
                             $configContent = Get-Content -Path $configPath -Raw
@@ -368,10 +369,10 @@ function Invoke-PostDL {
                 #deal with cases of users with 0 works, thus no json is generated
                 } else {
                     Write-Host "No new content found for user..." -ForegroundColor Yellow
-                    if (-not $result) {
+                    if (-not $query_result) {
                         $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, profile_image, last_fetch_date, deleted) VALUES ($user_id, '$username', NULL, '$currentDate', 0);"
                     } else {
-                        $profileImageUrl = $result.profile_image
+                        $profileImageUrl = $query_result.profile_image
                         $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, profile_image, last_fetch_date, deleted) VALUES ($user_id, '$username', '$profileImageUrl', '$currentDate', 0);"
                     }
                 }
