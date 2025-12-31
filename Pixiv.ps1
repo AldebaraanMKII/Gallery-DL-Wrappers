@@ -267,6 +267,7 @@ function Invoke-PostDL {
 
             # Extract username and user_id from the URL or Label
             $username = $Label.Split(' ')[0] # Using Label as username
+            $username = ($username -replace '[\\/:*?"<>|]', '') -replace '[\. ]+$',''   #remove special characters for folder names
             $match = [regex]::Match($URL, 'pixiv\.net\/en\/users\/(\d+)')
             $user_id = if ($match.Success) { [int]$match.Groups[1].Value } else { $null }
 ##########################################################################
@@ -279,6 +280,7 @@ function Invoke-PostDL {
                 # Handle as a new user (no cooldown, default date)
                 $dateFilter = '2000, 1, 1, 0, 0, 0'
             } else {
+##########################################################################
                 $deleted = $result.deleted
                 if ($deleted -eq 0) {
                     $lastFetchDate = $result.last_fetch_date
@@ -293,12 +295,12 @@ function Invoke-PostDL {
                         $timeSinceLastFetch = (New-TimeSpan -Start $date -End (Get-Date)).TotalSeconds
                         if ($timeSinceLastFetch -lt $GalleryDLMetadataCooldownSeconds) {
                             Write-Host "Skipping $Label. Last fetch was $($timeSinceLastFetch) seconds ago, which is less than the $GalleryDLMetadataCooldownSeconds second cooldown." -ForegroundColor Yellow
-                            continue
+                            continue    #go to next item
                         }
                     }
                 } else {
                     Write-Host "Skipping deleted user $Label." -ForegroundColor Yellow
-                    continue
+                    continue    #go to next item
                 }
             }
 ##########################################################################
@@ -333,6 +335,7 @@ function Invoke-PostDL {
                     #update username with actual username if it uses the the ID as label/username
                     if ($jsonContent.user.name) {
                         $username = $jsonContent.user.name
+                        $username = ($username -replace '[\\/:*?"<>|]', '') -replace '[\. ]+$',''   #remove special characters for folder names
                         if ($Label -eq $user_id) {
                             $username = $jsonContent.user.name
                             # Update the label in the config file
