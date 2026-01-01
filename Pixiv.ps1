@@ -611,11 +611,32 @@ function Download-Post {
 						if (-not ([string]::IsNullOrEmpty($post.caption))) {
 							$PostUsername = $post.user_name
 							
-							try {
-								$captionPath = Join-Path -Path $galleryChapterFolder -ChildPath "[$PostUsername] ($postId) $postTitle.txt"
+								# Prepare filename for caption TXT
+								$resolvedCaptionTXTFilename = $CaptionTXTFilename
+								foreach ($prop in $post.PSObject.Properties) {
+									if ($prop.Name -eq 'date') {
+										$match = [regex]::Match($resolvedCaptionTXTFilename, '%date_([^%]+)%')
+										if ($match.Success) {
+											$dateFormat = $match.Groups[1].Value
+											$formattedDate = (Get-Date $post.date).ToString($dateFormat)
+											$resolvedCaptionTXTFilename = $resolvedCaptionTXTFilename -replace $match.Value, $formattedDate
+										}
+									} else {
+										$placeholder = "%$($prop.Name)%"
+										$resolvedCaptionTXTFilename = $resolvedCaptionTXTFilename -replace $placeholder, $prop.Value
+									}
+								}
+								# Also handle %id% alias, as post_id is the actual column name
+								$resolvedCaptionTXTFilename = $resolvedCaptionTXTFilename -replace '%id%', $post.post_id
+
+								# Remove invalid characters for filename
+								$invalidFileNameChars = [System.IO.Path]::GetInvalidFileNameChars()
+								$regexInvalidChars = "[$([regex]::Escape($invalidFileNameChars))]"
+								$sanitizedCaptionTXTFilename = ($resolvedCaptionTXTFilename -replace $regexInvalidChars, '') + ".txt"
+
+								$captionPath = Join-Path -Path $galleryChapterFolder -ChildPath $sanitizedCaptionTXTFilename
 								[System.IO.File]::WriteAllText($captionPath, $post.caption, [System.Text.UTF8Encoding]::new($false))
 								Write-Host "Successfully saved caption to `"$captionPath`"" -ForegroundColor Green
-							}
 							catch {
 								Write-Host "Error: Failed to save caption for post '$postTitle'.`n$($_.Exception.Message)" -ForegroundColor Red
 							}
