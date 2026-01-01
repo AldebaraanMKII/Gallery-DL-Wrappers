@@ -466,6 +466,7 @@ function Download-Post {
 
         $query = "SELECT * FROM Posts WHERE $WhereClause"
         $posts = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
+		Write-Host "`nFound $posts.Count posts..." -ForegroundColor Cyan
 ##########################################################################
         foreach ($post in $posts) {
             try {
@@ -473,7 +474,7 @@ function Download-Post {
                 $postTitle = $post.title
                 $postUrl = "https://www.pixiv.net/en/artworks/$($postId)"
 
-                Write-Host "Processing post: $postTitle" -ForegroundColor Blue
+                Write-Host "`nProcessing post: $postTitle" -ForegroundColor Blue
 ##########################################################################
                 #region Path and Filename Resolution
                 $dbColumns = "post_id", "title", "type", "user_name", "user_id", "date", "tags", "caption", "page_count", "sanity_level", "illust_ai_type", "illust_book_style", "rating"

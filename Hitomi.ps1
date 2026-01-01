@@ -407,6 +407,7 @@ function Download-Gallery {
 
         $query = "SELECT * FROM Galleries WHERE $WhereClause"
         $galleries = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
+		Write-Host "`nFound $galleries.Count galleries..." -ForegroundColor Cyan
 ##########################################################################
         foreach ($gallery in $galleries) {
             try {
@@ -414,7 +415,7 @@ function Download-Gallery {
                 $galleryTitle = $gallery.title
                 $galleryUrl = "https://hitomi.la/galleries/$($galleryId).html"
 
-                Write-Host "Processing gallery: $galleryTitle" -ForegroundColor Blue
+                Write-Host "`nProcessing gallery: $galleryTitle" -ForegroundColor Blue
 
                 #region Path and Filename Resolution
                 $psResolvedDirectory = $DirectoryVariable

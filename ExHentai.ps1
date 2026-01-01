@@ -493,6 +493,7 @@ function Download-Gallery {
 
         $query = "SELECT * FROM Galleries WHERE $WhereClause"
         $galleries = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
+		Write-Host "`nFound $galleries.Count galleries..." -ForegroundColor Cyan
 ##########################################################################
         foreach ($gallery in $galleries) {
             try {
@@ -501,7 +502,7 @@ function Download-Gallery {
                 $galleryTitle = $gallery.title
                 $galleryUrl = "https://exhentai.org/g/$($galleryId)/$($galleryToken)/"
 
-                Write-Host "Processing gallery: $galleryTitle" -ForegroundColor Blue
+                Write-Host "`nProcessing gallery: $galleryTitle" -ForegroundColor Blue
                 
                 $artists = $gallery.artists
 
