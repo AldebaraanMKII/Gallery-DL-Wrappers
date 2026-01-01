@@ -607,6 +607,21 @@ function Download-Post {
                 if ($result -eq 'success') {
                     Write-Host "Successfully downloaded post: $postTitle" -ForegroundColor Green
 
+                    if ($SaveCaptionTXT) {
+						if (-not ([string]::IsNullOrEmpty($post.caption))) {
+							$PostUsername = $post.user_name
+							
+							try {
+								$captionPath = Join-Path -Path $galleryChapterFolder -ChildPath "[$PostUsername] ($postId) $postTitle.txt"
+								[System.IO.File]::WriteAllText($captionPath, $post.caption, [System.Text.UTF8Encoding]::new($false))
+								Write-Host "Successfully saved caption to `"$captionPath`"" -ForegroundColor Green
+							}
+							catch {
+								Write-Host "Error: Failed to save caption for post '$postTitle'.`n$($_.Exception.Message)" -ForegroundColor Red
+							}
+						}
+					}
+
                     if ($TachiyomiCompatibility) {
                         New-DetailsJson -Post $post -GalleryMainFolder $galleryMainFolder -GalleryChapterFolder $galleryChapterFolder
                         New-ComicInfoXml -Post $post -DestinationPath $galleryChapterFolder
