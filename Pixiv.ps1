@@ -492,7 +492,7 @@ function Download-Post {
                         $placeholder = "%$($prop.Name)%"
                         $psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $prop.Value
                         if ($prop.Name -eq 'post_id') {
-                            $psResolvedDirectory = $psResolvedDirectory -replace '%id%', $prop.Value
+                            $psResolvedDirectory = $psResolvedDirectory -replace '%post_id%', $prop.Value
                         }
                     }
                 }
@@ -523,7 +523,7 @@ function Download-Post {
                             $placeholder = "%$($prop.Name)%"
                             $psResolvedChapterFolder = $psResolvedChapterFolder -replace $placeholder, $prop.Value
                             if ($prop.Name -eq 'post_id') {
-                                $psResolvedChapterFolder = $psResolvedChapterFolder -replace '%id%', $prop.Value
+                                $psResolvedChapterFolder = $psResolvedChapterFolder -replace '%post_id%', $prop.Value
                             }
                         }
                     }
@@ -555,9 +555,8 @@ function Download-Post {
                 # Replace %unix_timestamp% with actual value
                 $unixTimestamp = [long]([datetime]::Parse($post.date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%unix_timestamp%', $unixTimestamp
-                # Also handle %id% alias, as post_id is the actual column name
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%id%', $post.post_id
-
+                # Also handle %post_id% alias, as post_id is the actual column name
+                $gdlFilenameFormat = $gdlFilenameFormat -replace '%post_id%', $post.post_id
                 # Second, convert any remaining script-specific placeholders to gallery-dl format
                 # This is mainly for numbering placeholders that gallery-dl must handle
                 $gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num:A+1}'
@@ -579,7 +578,7 @@ function Download-Post {
                         $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $prop.Value
                     }
                 }
-                $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%id%', $post.post_id
+                $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%post_id%', $post.post_id
                 $gdlMetadataFilenameFormat += ".json"
                 #endregion
 ##########################################################################
@@ -626,9 +625,8 @@ function Download-Post {
 										$resolvedCaptionTXTFilename = $resolvedCaptionTXTFilename -replace $placeholder, $prop.Value
 									}
 								}
-								# Also handle %id% alias, as post_id is the actual column name
-								$resolvedCaptionTXTFilename = $resolvedCaptionTXTFilename -replace '%id%', $post.post_id
-
+								# Also handle %post_id% alias, as post_id is the actual column name
+								$resolvedCaptionTXTFilename = $resolvedCaptionTXTFilename -replace '%post_id%', $post.post_id
 								# Remove invalid characters for filename
 								$invalidFileNameChars = [System.IO.Path]::GetInvalidFileNameChars()
 								$regexInvalidChars = "[$([regex]::Escape($invalidFileNameChars))]"
