@@ -407,147 +407,153 @@ function Download-Gallery {
 
         $query = "SELECT * FROM Galleries WHERE $WhereClause"
         $galleries = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
-		Write-Host "`nFound $galleries.Count galleries..." -ForegroundColor Cyan
 ##########################################################################
-        foreach ($gallery in $galleries) {
-            try {
-                $galleryId = $gallery.gallery_id
-                $galleryTitle = $gallery.title
-                $galleryUrl = "https://hitomi.la/galleries/$($galleryId).html"
-
-                Write-Host "`nProcessing gallery: $galleryTitle" -ForegroundColor Blue
-
-                #region Path and Filename Resolution
-                $psResolvedDirectory = $DirectoryVariable
-                $groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($gallery.group_name)) { $gallery.group_name } else { $gallery.artist }
-                $psResolvedDirectory = $psResolvedDirectory -replace '%Group_else_Artist%', $groupOrArtistValue
-                
-                foreach ($prop in $gallery.PSObject.Properties) {
-                    if ($prop.Name -eq 'post_date') {
-                        $match = [regex]::Match($psResolvedDirectory, '%post_date_([^%]+)%')
-                        if ($match.Success) {
-                            $dateFormat = $match.Groups[1].Value
-                            $formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
-                            $psResolvedDirectory = $psResolvedDirectory -replace $match.Value, $formattedDate
-                        }
-                    } else {
-                        $placeholder = "%$($prop.Name)%"
-                        $psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $prop.Value
-                    }
-                }
-
-                $unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-                $psResolvedDirectory = $psResolvedDirectory -replace '%unix_timestamp%', $unixTimestamp
-
-                $invalidPathChars = [System.IO.Path]::GetInvalidPathChars()
-                $invalidFileNameChars = [System.IO.Path]::GetInvalidFileNameChars()
-                $allInvalidChars = ($invalidPathChars + $invalidFileNameChars | Where-Object { $_ -ne '/' -and $_ -ne '\' } | Select-Object -Unique) -join ''
-                $regex = "[$([regex]::Escape($allInvalidChars))]"
-                $sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
-                
-                $galleryMainFolder = Join-Path -Path $DownloadPath -ChildPath $sanitizedDirectoryName
-                $galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
-
-                $gdlFilenameFormat = $FilenameVariable
-                $groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($gallery.group_name)) { $gallery.group_name } else { $gallery.artist }
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%Group_else_Artist%', $groupOrArtistValue
-                foreach ($prop in $gallery.PSObject.Properties) {
-                    if ($prop.Name -eq 'post_date') {
-                        $match = [regex]::Match($gdlFilenameFormat, '%post_date_([^%]+)%')
-                        if ($match.Success) {
-                            $dateFormat = $match.Groups[1].Value
-                            $formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
-                            $gdlFilenameFormat = $gdlFilenameFormat -replace $match.Value, $formattedDate
-                        }
-                    } else {
-                        $placeholder = "%$($prop.Name)%"
-                        $gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $prop.Value
-                    }
-                }
-                $unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%unix_timestamp%', $unixTimestamp
-
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num}'
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
+		if ($galleries.Count -gt 0) {
+			Write-Host "`nFound $($galleries.Count) galleries..." -ForegroundColor Cyan
+			
+			foreach ($gallery in $galleries) {
+				try {
+					$galleryId = $gallery.gallery_id
+					$galleryTitle = $gallery.title
+					$galleryUrl = "https://hitomi.la/galleries/$($galleryId).html"
+	
+					Write-Host "`nProcessing gallery: $galleryTitle" -ForegroundColor Blue
+	
+					#region Path and Filename Resolution
+					$psResolvedDirectory = $DirectoryVariable
+					$groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($gallery.group_name)) { $gallery.group_name } else { $gallery.artist }
+					$psResolvedDirectory = $psResolvedDirectory -replace '%Group_else_Artist%', $groupOrArtistValue
 ##########################################################################
-                $gdlMetadataFilenameFormat = $MetadataFilenameVariable
-                $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%Group_else_Artist%', $groupOrArtistValue
-                foreach ($prop in $gallery.PSObject.Properties) {
-                    if ($prop.Name -eq 'post_date') {
-                        $match = [regex]::Match($gdlMetadataFilenameFormat, '%post_date_([^%]+)%')
-                        if ($match.Success) {
-                            $dateFormat = $match.Groups[1].Value
-                            $formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
-                            $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $match.Value, $formattedDate
-                        }
-                    } else {
-                        $placeholder = "%$($prop.Name)%"
-                        $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $prop.Value
-                    }
-                }
-                $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%id%', $gallery.gallery_id
-                $gdlMetadataFilenameFormat += ".json"
-
-                #endregion
-##########################################################################
-                $gdlArgs = @(
-                    "--config", $AbsoluteConfigPath,
-                    # "-o", "cache.file=$AbsoluteCachePath",
-                    "-d", $galleryChapterFolder,
-                    "-f", $gdlFilenameFormat,
-                    "-o", "directory=."
-                )
-                if ($CreateMetadataJson) {
-                    # $gdlArgs += "--write-info-json"
-                    $gdlArgs += "-P", "metadata@post"
-                    $gdlArgs += "-O", "filename=$gdlMetadataFilenameFormat"
-                    $gdlArgs += "-O", "exclude='[`"frames`"]'"
-                }
-				
-				$gdlArgs += $galleryUrl
-
-                Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
-                & $GalleryDLPath $gdlArgs
-                $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
-##########################################################################
-                if ($result -eq 'success') {
-                    Write-Host "Successfully downloaded gallery: $galleryTitle" -ForegroundColor Green
-
-                    if ($TachiyomiCompatibility) {
-                        New-DetailsJson -Gallery $gallery -GalleryMainFolder $galleryMainFolder -GalleryChapterFolder $galleryChapterFolder
-                        New-ComicInfoXml -Gallery $gallery -DestinationPath $galleryChapterFolder
-						
-						# Get the first image file in the folder and set it as cover
-						$firstImage = Get-ChildItem -LiteralPath  $GalleryChapterFolder -Recurse -File |
-							Where-Object { $_.Extension -match '\.(jpg|jpeg|png|gif|webp|avif|jxl)$' } |
-							Select-Object -First 1
-						if ($firstImage) {
-							$coverPath = Join-Path -Path $GalleryMainFolder -ChildPath "cover$($firstImage.Extension)"
-							Copy-Item -LiteralPath $firstImage.FullName -Destination $coverPath -Force
-							$CoverName = "cover$($firstImage.Extension)"
-							Write-Host "Created $CoverName." -ForegroundColor Green
+					foreach ($prop in $gallery.PSObject.Properties) {
+						if ($prop.Name -eq 'post_date') {
+							$match = [regex]::Match($psResolvedDirectory, '%post_date_([^%]+)%')
+							if ($match.Success) {
+								$dateFormat = $match.Groups[1].Value
+								$formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
+								$psResolvedDirectory = $psResolvedDirectory -replace $match.Value, $formattedDate
+							}
 						} else {
-							Write-Host "Found no image in $GalleryChapterFolder to create a cover with" -ForegroundColor Yellow
+							$placeholder = "%$($prop.Name)%"
+							$psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $prop.Value
 						}
-                    }
+					}
+	
+					$unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+					$psResolvedDirectory = $psResolvedDirectory -replace '%unix_timestamp%', $unixTimestamp
+	
+					$invalidPathChars = [System.IO.Path]::GetInvalidPathChars()
+					$invalidFileNameChars = [System.IO.Path]::GetInvalidFileNameChars()
+					$allInvalidChars = ($invalidPathChars + $invalidFileNameChars | Where-Object { $_ -ne '/' -and $_ -ne '\' } | Select-Object -Unique) -join ''
+					$regex = "[$([regex]::Escape($allInvalidChars))]"
+					$sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
+					
+					$galleryMainFolder = Join-Path -Path $DownloadPath -ChildPath $sanitizedDirectoryName
+					$galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
+	
+					$gdlFilenameFormat = $FilenameVariable
+					$groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($gallery.group_name)) { $gallery.group_name } else { $gallery.artist }
+					$gdlFilenameFormat = $gdlFilenameFormat -replace '%Group_else_Artist%', $groupOrArtistValue
+					foreach ($prop in $gallery.PSObject.Properties) {
+						if ($prop.Name -eq 'post_date') {
+							$match = [regex]::Match($gdlFilenameFormat, '%post_date_([^%]+)%')
+							if ($match.Success) {
+								$dateFormat = $match.Groups[1].Value
+								$formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
+								$gdlFilenameFormat = $gdlFilenameFormat -replace $match.Value, $formattedDate
+							}
+						} else {
+							$placeholder = "%$($prop.Name)%"
+							$gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $prop.Value
+						}
+					}
+					$unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+					$gdlFilenameFormat = $gdlFilenameFormat -replace '%unix_timestamp%', $unixTimestamp
+	
+					$gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num}'
+					$gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
 ##########################################################################
-                    $updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE gallery_id = $galleryId"
-                    Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
-                    Write-Host "Successfully updated database for gallery: $galleryTitle" -ForegroundColor Green
-                }
-                elseif ($result -eq 'not_found') {
-                    Write-Host "Marking gallery as deleted due to 404 error: $galleryTitle" -ForegroundColor Yellow
-                    $updateQuery = "UPDATE Galleries SET deleted = 1 WHERE gallery_id = $galleryId"
-                    Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
-                }
-                else {
-                    Write-Host "Skipping ComicInfo.xml creation and database update for $galleryTitle due to previous errors." -ForegroundColor Yellow
-                }
-            }
-            catch {
-                Write-Host "Error: An error occurred while processing gallery '$($gallery.title)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
-            }
-        }
+					$gdlMetadataFilenameFormat = $MetadataFilenameVariable
+					$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%Group_else_Artist%', $groupOrArtistValue
+					foreach ($prop in $gallery.PSObject.Properties) {
+						if ($prop.Name -eq 'post_date') {
+							$match = [regex]::Match($gdlMetadataFilenameFormat, '%post_date_([^%]+)%')
+							if ($match.Success) {
+								$dateFormat = $match.Groups[1].Value
+								$formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
+								$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $match.Value, $formattedDate
+							}
+						} else {
+							$placeholder = "%$($prop.Name)%"
+							$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $prop.Value
+						}
+					}
+					$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%id%', $gallery.gallery_id
+					$gdlMetadataFilenameFormat += ".json"
+	
+					#endregion
+##########################################################################
+					$gdlArgs = @(
+						"--config", $AbsoluteConfigPath,
+						# "-o", "cache.file=$AbsoluteCachePath",
+						"-d", $galleryChapterFolder,
+						"-f", $gdlFilenameFormat,
+						"-o", "directory=."
+					)
+					if ($CreateMetadataJson) {
+						# $gdlArgs += "--write-info-json"
+						$gdlArgs += "-P", "metadata@post"
+						$gdlArgs += "-O", "filename=$gdlMetadataFilenameFormat"
+						$gdlArgs += "-O", "exclude='[`"frames`"]'"
+					}
+					
+					$gdlArgs += $galleryUrl
+	
+					Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
+					& $GalleryDLPath $gdlArgs
+					$result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
+##########################################################################
+					if ($result -eq 'success') {
+						Write-Host "Successfully downloaded gallery: $galleryTitle" -ForegroundColor Green
+	
+						if ($TachiyomiCompatibility) {
+							New-DetailsJson -Gallery $gallery -GalleryMainFolder $galleryMainFolder -GalleryChapterFolder $galleryChapterFolder
+							New-ComicInfoXml -Gallery $gallery -DestinationPath $galleryChapterFolder
+							
+							# Get the first image file in the folder and set it as cover
+							$firstImage = Get-ChildItem -LiteralPath  $GalleryChapterFolder -Recurse -File |
+								Where-Object { $_.Extension -match '\.(jpg|jpeg|png|gif|webp|avif|jxl)$' } |
+								Select-Object -First 1
+							if ($firstImage) {
+								$coverPath = Join-Path -Path $GalleryMainFolder -ChildPath "cover$($firstImage.Extension)"
+								Copy-Item -LiteralPath $firstImage.FullName -Destination $coverPath -Force
+								$CoverName = "cover$($firstImage.Extension)"
+								Write-Host "Created $CoverName." -ForegroundColor Green
+							} else {
+								Write-Host "Found no image in $GalleryChapterFolder to create a cover with" -ForegroundColor Yellow
+							}
+						}
+##########################################################################
+						$updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE gallery_id = $galleryId"
+						Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+						Write-Host "Successfully updated database for gallery: $galleryTitle" -ForegroundColor Green
+					}
+					elseif ($result -eq 'not_found') {
+						Write-Host "Marking gallery as deleted due to 404 error: $galleryTitle" -ForegroundColor Yellow
+						$updateQuery = "UPDATE Galleries SET deleted = 1 WHERE gallery_id = $galleryId"
+						Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+					}
+					else {
+						Write-Host "Skipping ComicInfo.xml creation and database update for $galleryTitle due to previous errors." -ForegroundColor Yellow
+					}
+				}
+				catch {
+					Write-Host "Error: An error occurred while processing gallery '$($gallery.title)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+				}
+			}
+##########################################################################
+        } else {
+			Write-Host "Found 0 results." -ForegroundColor Red
+		}
 ##########################################################################
 		$stopwatch_main.Stop()
 		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green

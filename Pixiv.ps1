@@ -466,232 +466,238 @@ function Download-Post {
 
         $query = "SELECT * FROM Posts WHERE $WhereClause"
         $posts = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
-		Write-Host "`nFound $posts.Count posts..." -ForegroundColor Cyan
 ##########################################################################
-        foreach ($post in $posts) {
-            try {
-                $postId = $post.post_id
-                $postTitle = $post.title
-                $postUrl = "https://www.pixiv.net/en/artworks/$($postId)"
-
-                Write-Host "`nProcessing post: $postTitle" -ForegroundColor Blue
+		if ($posts.Count -gt 0) {
+			Write-Host "`nFound $($posts.Count) posts..." -ForegroundColor Cyan
+			
+			foreach ($post in $posts) {
+				try {
+					$postId = $post.post_id
+					$postTitle = $post.title
+					$postUrl = "https://www.pixiv.net/en/artworks/$($postId)"
+	
+					Write-Host "`nProcessing post: $postTitle" -ForegroundColor Blue
 ##########################################################################
-                #region Path and Filename Resolution
-                $dbColumns = "post_id", "title", "type", "user_name", "user_id", "date", "tags", "caption", "page_count", "sanity_level", "illust_ai_type", "illust_book_style", "rating"
-                
-                # Resolve directory path using PowerShell
-                $psResolvedDirectory = $DirectoryVariable
-                foreach ($prop in $post.PSObject.Properties) {
-                    if ($prop.Name -eq 'date') {
-                        $match = [regex]::Match($psResolvedDirectory, '%date_([^%]+)%')
-                        if ($match.Success) {
-                            $dateFormat = $match.Groups[1].Value
-                            $formattedDate = (Get-Date $post.date).ToString($dateFormat)
-                            $psResolvedDirectory = $psResolvedDirectory -replace $match.Value, $formattedDate
-                        }
-                    } else {
-                        $placeholder = "%$($prop.Name)%"
-                        $psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $prop.Value
-                        if ($prop.Name -eq 'post_id') {
-                            $psResolvedDirectory = $psResolvedDirectory -replace '%post_id%', $prop.Value
-                        }
-                    }
-                }
-
-                # Replace %unix_timestamp% with actual value
-                $unixTimestamp = [long]([datetime]::Parse($post.date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-                $psResolvedDirectory = $psResolvedDirectory -replace '%unix_timestamp%', $unixTimestamp
-
-                $invalidPathChars = [System.IO.Path]::GetInvalidPathChars()
-                $invalidFileNameChars = [System.IO.Path]::GetInvalidFileNameChars()
-                $allInvalidChars = ($invalidPathChars + $invalidFileNameChars | Where-Object { $_ -ne '/' -and $_ -ne '\' } | Select-Object -Unique) -join ''
-                $regex = "[$([regex]::Escape($allInvalidChars))]"
-                $sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
-                
-                $galleryMainFolder = Join-Path -Path $DownloadPath -ChildPath $sanitizedDirectoryName
-                $galleryChapterFolder = if ($TachiyomiCompatibility) { 
-                    # Resolve chapter folder path using PowerShell
-                    $psResolvedChapterFolder = $TachiyomiChapterFolderVariable
-                    foreach ($prop in $post.PSObject.Properties) {
-                        if ($prop.Name -eq 'date') {
-                            $match = [regex]::Match($psResolvedChapterFolder, '%date_([^%]+)%')
-                            if ($match.Success) {
-                                $dateFormat = $match.Groups[1].Value
-                                $formattedDate = (Get-Date $post.date).ToString($dateFormat)
-                                $psResolvedChapterFolder = $psResolvedChapterFolder -replace $match.Value, $formattedDate
-                            }
-                        } else {
-                            $placeholder = "%$($prop.Name)%"
-                            $psResolvedChapterFolder = $psResolvedChapterFolder -replace $placeholder, $prop.Value
-                            if ($prop.Name -eq 'post_id') {
-                                $psResolvedChapterFolder = $psResolvedChapterFolder -replace '%post_id%', $prop.Value
-                            }
-                        }
-                    }
-                    $unixTimestamp = [long]([datetime]::Parse($post.date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-                    $psResolvedChapterFolder = $psResolvedChapterFolder -replace '%unix_timestamp%', $unixTimestamp
-
-                    $sanitizedChapterFolderName = $psResolvedChapterFolder -replace $regex, ''
-                    Join-Path -Path $galleryMainFolder -ChildPath $sanitizedChapterFolderName
-                } else { 
-                    $galleryMainFolder 
-                }
-
-                # Prepare filename format for gallery-dl
-                # First, resolve all placeholders that can be resolved from the database
-                $gdlFilenameFormat = $FilenameVariable
-                foreach ($prop in $post.PSObject.Properties) {
-                    if ($prop.Name -eq 'date') {
-                        $match = [regex]::Match($gdlFilenameFormat, '%date_([^%]+)%')
-                        if ($match.Success) {
-                            $dateFormat = $match.Groups[1].Value
-                            $formattedDate = (Get-Date $post.date).ToString($dateFormat)
-                            $gdlFilenameFormat = $gdlFilenameFormat -replace $match.Value, $formattedDate
-                        }
-                    } else {
-                        $placeholder = "%$($prop.Name)%"
-                        $gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $prop.Value
-                    }
-                }
-                # Replace %unix_timestamp% with actual value
-                $unixTimestamp = [long]([datetime]::Parse($post.date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%unix_timestamp%', $unixTimestamp
-                # Also handle %post_id% alias, as post_id is the actual column name
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%post_id%', $post.post_id
-                # Second, convert any remaining script-specific placeholders to gallery-dl format
-                # This is mainly for numbering placeholders that gallery-dl must handle
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num:A+1}'
-                # $gdlFilenameFormat = $gdlFilenameFormat -replace '%page_count%', '{page_count}'
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%page_count%', $post.page_count
-                $gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
-##########################################################################
-                $gdlMetadataFilenameFormat = $MetadataFilenameVariable
-                foreach ($prop in $post.PSObject.Properties) {
-                    if ($prop.Name -eq 'date') {
-                        $match = [regex]::Match($gdlMetadataFilenameFormat, '%date_([^%]+)%')
-                        if ($match.Success) {
-                            $dateFormat = $match.Groups[1].Value
-                            $formattedDate = (Get-Date $post.date).ToString($dateFormat)
-                            $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $match.Value, $formattedDate
-                        }
-                    } else {
-                        $placeholder = "%$($prop.Name)%"
-                        $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $prop.Value
-                    }
-                }
-                $gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%post_id%', $post.post_id
-                $gdlMetadataFilenameFormat += ".json"
-                #endregion
-##########################################################################
-                $gdlArgs = @(
-                    "--config", $AbsoluteConfigPath,
-                    "-o", "extractor.pixiv.cookies=$AbsoluteCookiePath",
-                    "-o", "cache.file=$AbsoluteCachePath",
-                    "-d", $galleryChapterFolder,
-                    "-f", $gdlFilenameFormat,
-                    "-o", "directory=."
-                )
-                if ($CreateMetadataJson) {
-                    # $gdlArgs += "--write-info-json"
-                    $gdlArgs += "-P", "metadata@post"
-                    $gdlArgs += "-O", "filename=$gdlMetadataFilenameFormat"
-                    $gdlArgs += "-O", "exclude='[`"frames`"]'"
-                }
-				
-				$gdlArgs += $postUrl
-				
-                Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
-                & $GalleryDLPath $gdlArgs
-                $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
-##########################################################################
-                if ($result -eq 'success') {
-                    Write-Host "Successfully downloaded post: $postTitle" -ForegroundColor Green
-
-                    if ($SaveCaptionTXT) {
-						if (-not ([string]::IsNullOrEmpty($post.caption))) {
-							$PostUsername = $post.user_name
-							
-								# Prepare filename for caption TXT
-								$resolvedCaptionTXTFilename = $CaptionTXTFilename
-								foreach ($prop in $post.PSObject.Properties) {
-									if ($prop.Name -eq 'date') {
-										$match = [regex]::Match($resolvedCaptionTXTFilename, '%date_([^%]+)%')
-										if ($match.Success) {
-											$dateFormat = $match.Groups[1].Value
-											$formattedDate = (Get-Date $post.date).ToString($dateFormat)
-											$resolvedCaptionTXTFilename = $resolvedCaptionTXTFilename -replace $match.Value, $formattedDate
-										}
-									} else {
-										$placeholder = "%$($prop.Name)%"
-										$resolvedCaptionTXTFilename = $resolvedCaptionTXTFilename -replace $placeholder, $prop.Value
-									}
-								}
-								# Also handle %post_id% alias, as post_id is the actual column name
-								$resolvedCaptionTXTFilename = $resolvedCaptionTXTFilename -replace '%post_id%', $post.post_id
-								# Remove invalid characters for filename
-								$invalidFileNameChars = [System.IO.Path]::GetInvalidFileNameChars()
-								$regexInvalidChars = "[$([regex]::Escape($invalidFileNameChars))]"
-								$sanitizedCaptionTXTFilename = ($resolvedCaptionTXTFilename -replace $regexInvalidChars, '') + ".txt"
-
-								$captionPath = Join-Path -Path $galleryChapterFolder -ChildPath $sanitizedCaptionTXTFilename
-								[System.IO.File]::WriteAllText($captionPath, $post.caption, [System.Text.UTF8Encoding]::new($false))
-								Write-Host "Successfully saved caption to `"$captionPath`"" -ForegroundColor Green
-							catch {
-								Write-Host "Error: Failed to save caption for post '$postTitle'.`n$($_.Exception.Message)" -ForegroundColor Red
+					#region Path and Filename Resolution
+					$dbColumns = "post_id", "title", "type", "user_name", "user_id", "date", "tags", "caption", "page_count", "sanity_level", "illust_ai_type", "illust_book_style", "rating"
+					
+					# Resolve directory path using PowerShell
+					$psResolvedDirectory = $DirectoryVariable
+					foreach ($prop in $post.PSObject.Properties) {
+						if ($prop.Name -eq 'date') {
+							$match = [regex]::Match($psResolvedDirectory, '%date_([^%]+)%')
+							if ($match.Success) {
+								$dateFormat = $match.Groups[1].Value
+								$formattedDate = (Get-Date $post.date).ToString($dateFormat)
+								$psResolvedDirectory = $psResolvedDirectory -replace $match.Value, $formattedDate
+							}
+						} else {
+							$placeholder = "%$($prop.Name)%"
+							$psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $prop.Value
+							if ($prop.Name -eq 'post_id') {
+								$psResolvedDirectory = $psResolvedDirectory -replace '%post_id%', $prop.Value
 							}
 						}
 					}
-
-                    if ($TachiyomiCompatibility) {
-                        New-DetailsJson -Post $post -GalleryMainFolder $galleryMainFolder -GalleryChapterFolder $galleryChapterFolder
-                        New-ComicInfoXml -Post $post -DestinationPath $galleryChapterFolder
-						
-                        # Download profile image as cover
-                        $profileImageUrl = (Invoke-SqliteQuery -DataSource $DatabasePath -Query "SELECT profile_image FROM Usernames WHERE user_id = $($post.user_id)").profile_image
-                        if (-not ([string]::IsNullOrEmpty($profileImageUrl))) {
-                            $existingCover = Get-ChildItem -Path $galleryMainFolder -Filter "cover.*" | Select-Object -First 1
-                            if ($existingCover) {
-                                Write-Host "Cover image already exists: $($existingCover.Name). Skipping download." -ForegroundColor Yellow
-                            } else {
-                                $coverArgs = @(
-                                    "--config", $AbsoluteConfigPath,
-                                    "-o", "extractor.pixiv.cookies=$AbsoluteCookiePath",
-                                    "-o", "cache.file=$AbsoluteCachePath",
-                                    "-d", $galleryMainFolder,
-                                    "-f", "cover.{extension}",
-                                    "-o", "directory=.",
-                                    $profileImageUrl
-                                )
-                                Write-Host "Downloading cover image..." -ForegroundColor Cyan
-                                & $GalleryDLPath $coverArgs
-                                if ($LASTEXITCODE -eq 0) {
-                                    Write-Host "Successfully downloaded cover image." -ForegroundColor Green
-                                } else {
-                                    Write-Host "Failed to download cover image. Exit code: $LASTEXITCODE" -ForegroundColor Yellow
-                                }
-                            }
-                        } else {
-                            Write-Host "No profile image URL found for user $($post.user_name). Skipping cover download." -ForegroundColor Yellow
-                        }
-                    }
 ##########################################################################
-                    $updateQuery = "UPDATE Posts SET downloaded = 1 WHERE post_id = $postId"
-                    Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
-                    Write-Host "Successfully updated database for post: $postTitle" -ForegroundColor Green
-                }
-                elseif ($result -eq 'not_found') {
-                    Write-Host "Marking post as deleted due to 404 error: $postTitle" -ForegroundColor Yellow
-                    $updateQuery = "UPDATE Posts SET deleted = 1 WHERE post_id = $postId"
-                    Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
-                }
-                else {
-                    Write-Host "Skipping ComicInfo.xml creation and database update for $postTitle due to previous errors." -ForegroundColor Yellow
-                }
-            }
-            catch {
-                Write-Host "Error: An error occurred while processing post '$($post.title)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
-            }
-        }
+					# Replace %unix_timestamp% with actual value
+					$unixTimestamp = [long]([datetime]::Parse($post.date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+					$psResolvedDirectory = $psResolvedDirectory -replace '%unix_timestamp%', $unixTimestamp
+	
+					$invalidPathChars = [System.IO.Path]::GetInvalidPathChars()
+					$invalidFileNameChars = [System.IO.Path]::GetInvalidFileNameChars()
+					$allInvalidChars = ($invalidPathChars + $invalidFileNameChars | Where-Object { $_ -ne '/' -and $_ -ne '\' } | Select-Object -Unique) -join ''
+					$regex = "[$([regex]::Escape($allInvalidChars))]"
+					$sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
+					
+					$galleryMainFolder = Join-Path -Path $DownloadPath -ChildPath $sanitizedDirectoryName
+					$galleryChapterFolder = if ($TachiyomiCompatibility) { 
+						# Resolve chapter folder path using PowerShell
+						$psResolvedChapterFolder = $TachiyomiChapterFolderVariable
+						foreach ($prop in $post.PSObject.Properties) {
+							if ($prop.Name -eq 'date') {
+								$match = [regex]::Match($psResolvedChapterFolder, '%date_([^%]+)%')
+								if ($match.Success) {
+									$dateFormat = $match.Groups[1].Value
+									$formattedDate = (Get-Date $post.date).ToString($dateFormat)
+									$psResolvedChapterFolder = $psResolvedChapterFolder -replace $match.Value, $formattedDate
+								}
+							} else {
+								$placeholder = "%$($prop.Name)%"
+								$psResolvedChapterFolder = $psResolvedChapterFolder -replace $placeholder, $prop.Value
+								if ($prop.Name -eq 'post_id') {
+									$psResolvedChapterFolder = $psResolvedChapterFolder -replace '%post_id%', $prop.Value
+								}
+							}
+						}
+						$unixTimestamp = [long]([datetime]::Parse($post.date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+						$psResolvedChapterFolder = $psResolvedChapterFolder -replace '%unix_timestamp%', $unixTimestamp
+	
+						$sanitizedChapterFolderName = $psResolvedChapterFolder -replace $regex, ''
+						Join-Path -Path $galleryMainFolder -ChildPath $sanitizedChapterFolderName
+					} else { 
+						$galleryMainFolder 
+					}
+##########################################################################
+					# Prepare filename format for gallery-dl
+					# First, resolve all placeholders that can be resolved from the database
+					$gdlFilenameFormat = $FilenameVariable
+					foreach ($prop in $post.PSObject.Properties) {
+						if ($prop.Name -eq 'date') {
+							$match = [regex]::Match($gdlFilenameFormat, '%date_([^%]+)%')
+							if ($match.Success) {
+								$dateFormat = $match.Groups[1].Value
+								$formattedDate = (Get-Date $post.date).ToString($dateFormat)
+								$gdlFilenameFormat = $gdlFilenameFormat -replace $match.Value, $formattedDate
+							}
+						} else {
+							$placeholder = "%$($prop.Name)%"
+							$gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $prop.Value
+						}
+					}
+					# Replace %unix_timestamp% with actual value
+					$unixTimestamp = [long]([datetime]::Parse($post.date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+					$gdlFilenameFormat = $gdlFilenameFormat -replace '%unix_timestamp%', $unixTimestamp
+					# Also handle %post_id% alias, as post_id is the actual column name
+					$gdlFilenameFormat = $gdlFilenameFormat -replace '%post_id%', $post.post_id
+					# Second, convert any remaining script-specific placeholders to gallery-dl format
+					# This is mainly for numbering placeholders that gallery-dl must handle
+					$gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num:A+1}'
+					# $gdlFilenameFormat = $gdlFilenameFormat -replace '%page_count%', '{page_count}'
+					$gdlFilenameFormat = $gdlFilenameFormat -replace '%page_count%', $post.page_count
+					$gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
+##########################################################################
+					$gdlMetadataFilenameFormat = $MetadataFilenameVariable
+					foreach ($prop in $post.PSObject.Properties) {
+						if ($prop.Name -eq 'date') {
+							$match = [regex]::Match($gdlMetadataFilenameFormat, '%date_([^%]+)%')
+							if ($match.Success) {
+								$dateFormat = $match.Groups[1].Value
+								$formattedDate = (Get-Date $post.date).ToString($dateFormat)
+								$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $match.Value, $formattedDate
+							}
+						} else {
+							$placeholder = "%$($prop.Name)%"
+							$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $prop.Value
+						}
+					}
+					$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%post_id%', $post.post_id
+					$gdlMetadataFilenameFormat += ".json"
+					#endregion
+##########################################################################
+					$gdlArgs = @(
+						"--config", $AbsoluteConfigPath,
+						"-o", "extractor.pixiv.cookies=$AbsoluteCookiePath",
+						"-o", "cache.file=$AbsoluteCachePath",
+						"-d", $galleryChapterFolder,
+						"-f", $gdlFilenameFormat,
+						"-o", "directory=."
+					)
+					if ($CreateMetadataJson) {
+						# $gdlArgs += "--write-info-json"
+						$gdlArgs += "-P", "metadata@post"
+						$gdlArgs += "-O", "filename=$gdlMetadataFilenameFormat"
+						$gdlArgs += "-O", "exclude='[`"frames`"]'"
+					}
+					
+					$gdlArgs += $postUrl
+					
+					Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
+					& $GalleryDLPath $gdlArgs
+					$result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
+##########################################################################
+					if ($result -eq 'success') {
+						Write-Host "Successfully downloaded post: $postTitle" -ForegroundColor Green
+	
+						if ($SaveCaptionTXT) {
+							if (-not ([string]::IsNullOrEmpty($post.caption))) {
+								$PostUsername = $post.user_name
+								
+									# Prepare filename for caption TXT
+									$resolvedCaptionTXTFilename = $CaptionTXTFilename
+									foreach ($prop in $post.PSObject.Properties) {
+										if ($prop.Name -eq 'date') {
+											$match = [regex]::Match($resolvedCaptionTXTFilename, '%date_([^%]+)%')
+											if ($match.Success) {
+												$dateFormat = $match.Groups[1].Value
+												$formattedDate = (Get-Date $post.date).ToString($dateFormat)
+												$resolvedCaptionTXTFilename = $resolvedCaptionTXTFilename -replace $match.Value, $formattedDate
+											}
+										} else {
+											$placeholder = "%$($prop.Name)%"
+											$resolvedCaptionTXTFilename = $resolvedCaptionTXTFilename -replace $placeholder, $prop.Value
+										}
+									}
+									# Also handle %post_id% alias, as post_id is the actual column name
+									$resolvedCaptionTXTFilename = $resolvedCaptionTXTFilename -replace '%post_id%', $post.post_id
+									# Remove invalid characters for filename
+									$invalidFileNameChars = [System.IO.Path]::GetInvalidFileNameChars()
+									$regexInvalidChars = "[$([regex]::Escape($invalidFileNameChars))]"
+									$sanitizedCaptionTXTFilename = ($resolvedCaptionTXTFilename -replace $regexInvalidChars, '') + ".txt"
+	
+									$captionPath = Join-Path -Path $galleryChapterFolder -ChildPath $sanitizedCaptionTXTFilename
+									[System.IO.File]::WriteAllText($captionPath, $post.caption, [System.Text.UTF8Encoding]::new($false))
+									Write-Host "Successfully saved caption to `"$captionPath`"" -ForegroundColor Green
+								catch {
+									Write-Host "Error: Failed to save caption for post '$postTitle'.`n$($_.Exception.Message)" -ForegroundColor Red
+								}
+							}
+						}
+##########################################################################
+						if ($TachiyomiCompatibility) {
+							New-DetailsJson -Post $post -GalleryMainFolder $galleryMainFolder -GalleryChapterFolder $galleryChapterFolder
+							New-ComicInfoXml -Post $post -DestinationPath $galleryChapterFolder
+							
+							# Download profile image as cover
+							$profileImageUrl = (Invoke-SqliteQuery -DataSource $DatabasePath -Query "SELECT profile_image FROM Usernames WHERE user_id = $($post.user_id)").profile_image
+							if (-not ([string]::IsNullOrEmpty($profileImageUrl))) {
+								$existingCover = Get-ChildItem -Path $galleryMainFolder -Filter "cover.*" | Select-Object -First 1
+								if ($existingCover) {
+									Write-Host "Cover image already exists: $($existingCover.Name). Skipping download." -ForegroundColor Yellow
+								} else {
+									$coverArgs = @(
+										"--config", $AbsoluteConfigPath,
+										"-o", "extractor.pixiv.cookies=$AbsoluteCookiePath",
+										"-o", "cache.file=$AbsoluteCachePath",
+										"-d", $galleryMainFolder,
+										"-f", "cover.{extension}",
+										"-o", "directory=.",
+										$profileImageUrl
+									)
+									Write-Host "Downloading cover image..." -ForegroundColor Cyan
+									& $GalleryDLPath $coverArgs
+									if ($LASTEXITCODE -eq 0) {
+										Write-Host "Successfully downloaded cover image." -ForegroundColor Green
+									} else {
+										Write-Host "Failed to download cover image. Exit code: $LASTEXITCODE" -ForegroundColor Yellow
+									}
+								}
+							} else {
+								Write-Host "No profile image URL found for user $($post.user_name). Skipping cover download." -ForegroundColor Yellow
+							}
+						}
+##########################################################################
+						$updateQuery = "UPDATE Posts SET downloaded = 1 WHERE post_id = $postId"
+						Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+						Write-Host "Successfully updated database for post: $postTitle" -ForegroundColor Green
+					}
+					elseif ($result -eq 'not_found') {
+						Write-Host "Marking post as deleted due to 404 error: $postTitle" -ForegroundColor Yellow
+						$updateQuery = "UPDATE Posts SET deleted = 1 WHERE post_id = $postId"
+						Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+					}
+					else {
+						Write-Host "Skipping ComicInfo.xml creation and database update for $postTitle due to previous errors." -ForegroundColor Yellow
+					}
+				}
+				catch {
+					Write-Host "Error: An error occurred while processing post '$($post.title)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+				}
+			}
+##########################################################################
+        } else {
+			Write-Host "Found 0 results." -ForegroundColor Red
+		}
 ##########################################################################
 		$stopwatch_main.Stop()
 		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
