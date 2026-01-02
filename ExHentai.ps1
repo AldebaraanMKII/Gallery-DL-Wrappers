@@ -7,10 +7,9 @@ param (
 #region Configuration
 . "$PSScriptRoot/(config) ExHentai.ps1"
 . "$PSScriptRoot/Functions.ps1"
-# if (-not (Test-Path -Path $DatabasePath)) {
-	# New-Item -ItemType File -Path $DatabasePath -Force | Out-Null
-# }
-Create-Database-If-It-Doesnt-Exist
+
+Create-Database-If-It-Doesnt-Exist -DatabasePath $DatabasePath -Site "ExHentai"
+
 if (-not (Test-Path -Path $DownloadPath)) {
 	New-Item -ItemType File -Path $DownloadPath -Force | Out-Null
 }
@@ -322,33 +321,6 @@ function Add-Metadata-To-Database {
 ##########################################################################
 function Create-Database-If-It-Doesnt-Exist {
 	if (-not (Test-Path -Path $AbsoluteDatabasePath)) {
-		$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS URL (url TEXT PRIMARY KEY, last_fetch_date TEXT);"
-		Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $createUrlTableQuery
-	
-		$createTableQuery = "CREATE TABLE IF NOT EXISTS Galleries (
-			gid INTEGER PRIMARY KEY,
-			token TEXT,
-			title TEXT,
-			title_jpn TEXT,
-			eh_category TEXT,
-			uploader TEXT,
-			artists TEXT,
-			parody TEXT,
-			characters TEXT,
-			post_date TEXT,
-			language TEXT,
-			lang TEXT,
-			filesize INTEGER,
-			filecount INTEGER,
-			tags TEXT,
-			ai_generated INTEGER DEFAULT 0 CHECK (ai_generated IN (0,1)),
-			label TEXT,
-			downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
-			favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
-			deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
-		);"
-		Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $createTableQuery
-		Write-Host "Database created at: $AbsoluteDatabasePath" -ForegroundColor Green
 	}
 }
 ##########################################################################

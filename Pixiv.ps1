@@ -20,10 +20,9 @@ param (
 #region Configuration
 . "$PSScriptRoot/(config) Pixiv.ps1"
 . "$PSScriptRoot/Functions.ps1"
-# if (-not (Test-Path -Path $DatabasePath)) {
-	# New-Item -ItemType File -Path $DatabasePath -Force | Out-Null
-# }
-Create-Database-If-It-Doesnt-Exist
+
+Create-Database-If-It-Doesnt-Exist -DatabasePath $DatabasePath -Site "Pixiv"
+
 if (-not (Test-Path -Path $DownloadPath)) {
 	New-Item -ItemType File -Path $DownloadPath -Force | Out-Null
 }
@@ -229,42 +228,6 @@ function Add-Metadata-To-Database {
     }
 }
 ##########################################################################
-function Create-Database-If-It-Doesnt-Exist {
-	if (-not (Test-Path -Path $AbsoluteDatabasePath)) {
-		# Ensure Usernames table exists
-		$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS Usernames (user_id INTEGER PRIMARY KEY, username TEXT NOT NULL, profile_image TEXT, last_fetch_date TEXT, deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1)));"
-		Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $createUrlTableQuery
-	
-		# Ensure Posts table exists
-		$createTableQuery = "CREATE TABLE IF NOT EXISTS Posts (
-			post_id INTEGER PRIMARY KEY,
-			title TEXT,
-			type TEXT,
-			user_name TEXT,
-			user_id INTEGER,
-			date TEXT,
-			caption TEXT,
-			tags TEXT,
-			page_count INTEGER,
-			sanity_level INTEGER,
-			illust_ai_type INTEGER,
-			illust_book_style INTEGER,
-			rating TEXT,
-			downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
-			favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
-			deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
-		);"
-		Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $createTableQuery
-		Write-Host "Database created at: $AbsoluteDatabasePath" -ForegroundColor Green
-	}
-    
-    # Add profile_image column to Usernames table if it doesn't exist
-	# $columns = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query "PRAGMA table_info(Usernames);"
-	# if ($columns -and -not ($columns.name -contains 'profile_image')) {
-		# Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query "ALTER TABLE Usernames ADD COLUMN profile_image TEXT;"
-		# Write-Host "Upgraded database: Added 'profile_image' column to Usernames table." -ForegroundColor Green
-	# }
-}
 #endregion
 ##########################################################################
 #region MainFunctions
