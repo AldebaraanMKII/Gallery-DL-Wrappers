@@ -694,7 +694,7 @@ function Mark-DuplicateGalleries {
         # 2. Read all non-deleted, non-downloaded galleries
         $query = "SELECT * FROM Galleries WHERE downloaded = 0 AND deleted = 0"
         $galleries = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $query
-        Write-Host "Found $($galleries.Count) galleries to process." -ForegroundColor Cyan
+        Write-Host "`nFound $($galleries.Count) galleries to process." -ForegroundColor Cyan
 
         # 3. Normalize titles and group
         $galleriesWithNormalizedTitle = $galleries | ForEach-Object {
@@ -742,14 +742,14 @@ function Mark-DuplicateGalleries {
 			#check if decensored
 			$decensored = if ($galleryToKeep.title -like '*decensored*') { $true } else { $false }
 			
-            Write-Host "  Keeping: $($galleryToKeep.title) (ID: $($galleryToKeep.gallery_id)) (language: $($galleryToKeep.language)) (pages: $($galleryToKeep.count)) (Decensored: $decensored)" -ForegroundColor Green
+            Write-Host "  Keeping: $($galleryToKeep.title) (ID: $($galleryToKeep.gallery_id)) (language: $($galleryToKeep.language)) (pages: $($galleryToKeep.count)) (date: $($galleryToKeep.post_date)) (Decensored: $decensored)" -ForegroundColor Green
 
             $duplicates = $sortedGroup | Where-Object { $_.gallery_id -ne $galleryToKeep.gallery_id }
             
             foreach($dup in $duplicates){
 				#check if decensored
 				$decensored = if ($dup.title -like '*decensored*') { $true } else { $false }
-                Write-Host "  Marking as downloaded: $($dup.title) (ID: $($dup.gallery_id)) (language: $($dup.language)) (pages: $($dup.count)) (Decensored: $decensored)" -ForegroundColor Yellow
+                Write-Host "  Marking as downloaded: $($dup.title) (ID: $($dup.gallery_id)) (language: $($dup.language)) (pages: $($dup.count))  (date: $($dup.post_date)) (Decensored: $decensored)" -ForegroundColor Yellow
                 $galleriesToUpdate.Add($dup.gallery_id)
             }
         }
