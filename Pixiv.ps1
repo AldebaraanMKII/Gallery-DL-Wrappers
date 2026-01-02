@@ -20,6 +20,22 @@ param (
 #region Configuration
 . "$PSScriptRoot/(config) Pixiv.ps1"
 . "$PSScriptRoot/Functions.ps1"
+# if (-not (Test-Path -Path $DatabasePath)) {
+	# New-Item -ItemType File -Path $DatabasePath -Force | Out-Null
+# }
+Create-Database-If-It-Doesnt-Exist
+if (-not (Test-Path -Path $DownloadPath)) {
+	New-Item -ItemType File -Path $DownloadPath -Force | Out-Null
+}
+if (-not (Test-Path -Path $CacheFilePath)) {
+	New-Item -ItemType File -Path $CacheFilePath -Force | Out-Null
+}
+if (-not (Test-Path -Path $CookieFilePath)) {
+	New-Item -ItemType File -Path $CookieFilePath -Force | Out-Null
+}
+if (-not (Test-Path -Path $DownloadArchivePath)) {
+	New-Item -ItemType File -Path $DownloadArchivePath -Force | Out-Null
+}
 $AbsoluteDatabasePath = Resolve-Path -Path $DatabasePath
 $AbsoluteDownloadPath = Resolve-Path -Path $DownloadPath
 $AbsoluteConfigPath = Resolve-Path -Path $GalleryDlConfigLocation
