@@ -20,6 +20,7 @@ param (
 #region Configuration
 . "$PSScriptRoot/(config) Pixiv.ps1"
 . "$PSScriptRoot/Functions.ps1"
+$AbsoluteDatabasePath = Resolve-Path -Path $DatabasePath
 $AbsoluteConfigPath = Resolve-Path -Path $GalleryDlConfigLocation
 $AbsoluteCachePath = Resolve-Path -Path $CacheFilePath
 $AbsoluteCookiePath = Resolve-Path -Path $CookieFilePath
@@ -212,43 +213,40 @@ function Add-Metadata-To-Database {
 }
 ##########################################################################
 function Create-Database-If-It-Doesnt-Exist {
-	$dbExisted = Test-Path -Path $DatabasePath
-
-	# Ensure Usernames table exists
-	$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS Usernames (user_id INTEGER PRIMARY KEY, username TEXT NOT NULL, profile_image TEXT, last_fetch_date TEXT, deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1)));"
-	Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
-
-	# Ensure Posts table exists
-	$createTableQuery = "CREATE TABLE IF NOT EXISTS Posts (
-		post_id INTEGER PRIMARY KEY,
-		title TEXT,
-		type TEXT,
-		user_name TEXT,
-		user_id INTEGER,
-		date TEXT,
-		caption TEXT,
-		tags TEXT,
-		page_count INTEGER,
-		sanity_level INTEGER,
-		illust_ai_type INTEGER,
-		illust_book_style INTEGER,
-		rating TEXT,
-		downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
-		favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
-		deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
-	);"
-	Invoke-SqliteQuery -DataSource $DatabasePath -Query $createTableQuery
-
-	if (-not $dbExisted) {
-		Write-Host "Database created at: $DatabasePath" -ForegroundColor Green
+	if (-not (Test-Path -Path $AbsoluteDatabasePath)) {
+		# Ensure Usernames table exists
+		$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS Usernames (user_id INTEGER PRIMARY KEY, username TEXT NOT NULL, profile_image TEXT, last_fetch_date TEXT, deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1)));"
+		Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $createUrlTableQuery
+	
+		# Ensure Posts table exists
+		$createTableQuery = "CREATE TABLE IF NOT EXISTS Posts (
+			post_id INTEGER PRIMARY KEY,
+			title TEXT,
+			type TEXT,
+			user_name TEXT,
+			user_id INTEGER,
+			date TEXT,
+			caption TEXT,
+			tags TEXT,
+			page_count INTEGER,
+			sanity_level INTEGER,
+			illust_ai_type INTEGER,
+			illust_book_style INTEGER,
+			rating TEXT,
+			downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
+			favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
+			deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
+		);"
+		Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $createTableQuery
+		Write-Host "Database created at: $AbsoluteDatabasePath" -ForegroundColor Green
 	}
     
     # Add profile_image column to Usernames table if it doesn't exist
-	$columns = Invoke-SqliteQuery -DataSource $DatabasePath -Query "PRAGMA table_info(Usernames);"
-	if ($columns -and -not ($columns.name -contains 'profile_image')) {
-		Invoke-SqliteQuery -DataSource $DatabasePath -Query "ALTER TABLE Usernames ADD COLUMN profile_image TEXT;"
-		Write-Host "Upgraded database: Added 'profile_image' column to Usernames table." -ForegroundColor Green
-	}
+	# $columns = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query "PRAGMA table_info(Usernames);"
+	# if ($columns -and -not ($columns.name -contains 'profile_image')) {
+		# Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query "ALTER TABLE Usernames ADD COLUMN profile_image TEXT;"
+		# Write-Host "Upgraded database: Added 'profile_image' column to Usernames table." -ForegroundColor Green
+	# }
 }
 #endregion
 ##########################################################################
@@ -276,7 +274,7 @@ function Invoke-PostDL {
 ##########################################################################
             # Fetch both fields in one query
             $Query = "SELECT deleted, last_fetch_date, profile_image FROM Usernames WHERE user_id = $user_id"
-            $query_result = Invoke-SqliteQuery -DataSource $DatabasePath -Query $Query
+            $query_result = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $Query
             
             if (-not $query_result) {
                 Write-Host "`nUser $Label not found in database. Adding..." -ForegroundColor Cyan
@@ -356,11 +354,11 @@ function Invoke-PostDL {
                     if ($jsonContent.user.profile_image_urls.medium) {
                         $profileImageUrl = $jsonContent.user.profile_image_urls.medium
                         $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, profile_image, last_fetch_date, deleted) VALUES ($user_id, '$username', '$profileImageUrl', '$currentDate', 0);"
-                        Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+                        Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
                     #not found
                     } else {
                         $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, profile_image, last_fetch_date, deleted) VALUES ($user_id, '$username', NULL, '$currentDate', 0);"
-                        Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+                        Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
                     }
 ##########################################################################
                     #change metadata directory name to match actual username
@@ -382,7 +380,7 @@ function Invoke-PostDL {
             } elseif ($result -eq 'not_found') {
                 Write-Host "Marking as deleted due to 404 error: $username (ID: $user_id)" -ForegroundColor Yellow
                 $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, last_fetch_date, deleted) VALUES ($user_id, '$username', '$currentDate', 1);"
-                Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+                Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
             }
         }
 		$stopwatch_main.Stop()
@@ -421,7 +419,7 @@ function Import-PostInfo {
 						if ($MetadataArchive) {
 							Archive-Metadata-Files -MetadataDirectory $MetadataDir -DirectoryLabel $DirectoryLabel -CurrentDate $CurrentDate
 						}
-						Add-Metadata-To-Database -MetadataDirectory $MetadataDir -DatabasePath $DatabasePath -DirectoryLabel $DirectoryLabel
+						Add-Metadata-To-Database -MetadataDirectory $MetadataDir -AbsoluteDatabasePath $AbsoluteDatabasePath -DirectoryLabel $DirectoryLabel
 						
 					} else {
 						Write-Host "No .json files were found to process in $MetadataDir." -ForegroundColor Yellow
@@ -466,7 +464,7 @@ function Download-Post {
         }
 
         $query = "SELECT * FROM Posts WHERE $WhereClause"
-        $posts = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
+        $posts = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $query
 ##########################################################################
 		if ($posts.Count -gt 0) {
 			Write-Host "`nFound $($posts.Count) posts..." -ForegroundColor Cyan
@@ -655,7 +653,7 @@ function Download-Post {
 							New-ComicInfoXml -Post $post -DestinationPath $galleryChapterFolder
 							
 							# Download profile image as cover
-							$profileImageUrl = (Invoke-SqliteQuery -DataSource $DatabasePath -Query "SELECT profile_image FROM Usernames WHERE user_id = $($post.user_id)").profile_image
+							$profileImageUrl = (Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query "SELECT profile_image FROM Usernames WHERE user_id = $($post.user_id)").profile_image
 							if (-not ([string]::IsNullOrEmpty($profileImageUrl))) {
 								$existingCover = Get-ChildItem -Path $galleryMainFolder -Filter "cover.*" | Select-Object -First 1
 								if ($existingCover) {
@@ -684,13 +682,13 @@ function Download-Post {
 						}
 ##########################################################################
 						$updateQuery = "UPDATE Posts SET downloaded = 1 WHERE post_id = $postId"
-						Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+						Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 						Write-Host "Successfully updated database for post: $postTitle" -ForegroundColor Green
 					}
 					elseif ($result -eq 'not_found') {
 						Write-Host "Marking post as deleted due to 404 error: $postTitle" -ForegroundColor Yellow
 						$updateQuery = "UPDATE Posts SET deleted = 1 WHERE post_id = $postId"
-						Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+						Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 					}
 					else {
 						Write-Host "Skipping ComicInfo.xml creation and database update for $postTitle due to previous errors." -ForegroundColor Yellow
@@ -735,11 +733,11 @@ function Mark-FavoritePosts {
 
                         if ($postId) {
                             $checkQuery = "SELECT 1 FROM Posts WHERE post_id = $postId"
-                            $exists = Invoke-SqliteQuery -DataSource $DatabasePath -Query $checkQuery
+                            $exists = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $checkQuery
 
                             if ($exists) {
                                 $updateQuery = "UPDATE Posts SET favorite = 1 WHERE post_id = $postId"
-                                Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+                                Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
                                 Write-Host "Post with ID $postId marked as favorite." -ForegroundColor Green
                             }
                             else {
@@ -786,7 +784,7 @@ function Search-Database {
 
         $query = "SELECT * FROM Posts WHERE $whereClause"
         Write-Host "Executing query: $query" -ForegroundColor Blue
-        $results = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
+        $results = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $query
 
         if ($results) {
             Write-Host "`n--- Search Results ---" -ForegroundColor Green

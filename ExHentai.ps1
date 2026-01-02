@@ -7,6 +7,7 @@ param (
 #region Configuration
 . "$PSScriptRoot/(config) ExHentai.ps1"
 . "$PSScriptRoot/Functions.ps1"
+$AbsoluteDatabasePath = Resolve-Path -Path $DatabasePath
 $AbsoluteConfigPath = Resolve-Path -Path $GalleryDlConfigLocation
 # $AbsoluteCachePath = Resolve-Path -Path $CacheFilePath
 $AbsoluteCookiePath = Resolve-Path -Path $CookieFilePath
@@ -306,9 +307,9 @@ function Add-Metadata-To-Database {
 }
 ##########################################################################
 function Create-Database-If-It-Doesnt-Exist {
-	if (-not (Test-Path -Path $DatabasePath)) {
+	if (-not (Test-Path -Path $AbsoluteDatabasePath)) {
 		$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS URL (url TEXT PRIMARY KEY, last_fetch_date TEXT);"
-		Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
+		Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $createUrlTableQuery
 	
 		$createTableQuery = "CREATE TABLE IF NOT EXISTS Galleries (
 			gid INTEGER PRIMARY KEY,
@@ -332,8 +333,8 @@ function Create-Database-If-It-Doesnt-Exist {
 			favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
 			deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
 		);"
-		Invoke-SqliteQuery -DataSource $DatabasePath -Query $createTableQuery
-		Write-Host "Database created at: $DatabasePath" -ForegroundColor Green
+		Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $createTableQuery
+		Write-Host "Database created at: $AbsoluteDatabasePath" -ForegroundColor Green
 	}
 }
 ##########################################################################
@@ -355,7 +356,7 @@ function Invoke-GalleryDL {
             # Use the global $DownloadPath from (config) ExHentai.ps1
 
             $lastFetchDateQuery = "SELECT last_fetch_date FROM URL WHERE url = '$URL'"
-            $lastFetchDate = (Invoke-SqliteQuery -DataSource $DatabasePath -Query $lastFetchDateQuery).last_fetch_date
+            $lastFetchDate = (Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $lastFetchDateQuery).last_fetch_date
 
             if (-not $lastFetchDate) {
                 $dateFilter = '2000, 1, 1, 0, 0, 0'
@@ -408,7 +409,7 @@ function Invoke-GalleryDL {
             if ($result -eq 'success') {
                 $currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
                 $updateQuery = "INSERT OR REPLACE INTO URL (url, last_fetch_date) VALUES ('$URL', '$currentDate');"
-                Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery		
+                Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery		
 				$stopwatch_main.Stop()
 				Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
             }
@@ -448,7 +449,7 @@ function Import-GalleryInfo {
 						if ($MetadataArchive) {
 							Archive-Metadata-Files -MetadataDirectory $MetadataDir -DirectoryLabel $DirectoryLabel -CurrentDate $CurrentDate
 						}
-                        Add-Metadata-To-Database -MetadataDirectory $MetadataDir -DatabasePath $DatabasePath -DirectoryLabel $DirectoryLabel
+                        Add-Metadata-To-Database -MetadataDirectory $MetadataDir -DatabasePath $AbsoluteDatabasePath -DirectoryLabel $DirectoryLabel
                     } else {
                         Write-Host "No .json files were found to process in $MetadataDir." -ForegroundColor Yellow
                     }
@@ -493,7 +494,7 @@ function Download-Gallery {
         }
 
         $query = "SELECT * FROM Galleries WHERE $WhereClause"
-        $galleries = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
+        $galleries = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $query
 ##########################################################################
 		if ($galleries.Count -gt 0) {
 			Write-Host "`nFound $($galleries.Count) galleries..." -ForegroundColor Cyan
@@ -626,13 +627,13 @@ function Download-Gallery {
 						}
 ##########################################################################
 						$updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE gid = $galleryId"
-						Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+						Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 						Write-Host "Successfully updated database for gallery: $galleryTitle" -ForegroundColor Green
 					}
 					elseif ($result -eq 'not_found') {
 						Write-Host "Marking gallery as deleted due to 404 error: $galleryTitle" -ForegroundColor Yellow
 						$updateQuery = "UPDATE Galleries SET deleted = 1 WHERE gid = $galleryId"
-						Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+						Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 					}
 					else {
 						Write-Host "Skipping ComicInfo.xml creation and database update for $galleryTitle due to previous errors." -ForegroundColor Yellow
@@ -677,11 +678,11 @@ function Mark-Favorites {
 
                         if ($galleryId) {
                             $checkQuery = "SELECT 1 FROM Galleries WHERE gid = $galleryId"
-                            $exists = Invoke-SqliteQuery -DataSource $DatabasePath -Query $checkQuery
+                            $exists = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $checkQuery
 
                             if ($exists) {
                                 $updateQuery = "UPDATE Galleries SET favorite = 1 WHERE gid = $galleryId"
-                                Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+                                Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
                                 Write-Host "Gallery with ID $galleryId marked as favorite." -ForegroundColor Green
                             }
                             else {
@@ -727,7 +728,7 @@ function Search-Database {
 		
 		$query = "SELECT * FROM Galleries WHERE $whereClause"
 		Write-Host "Executing query: $query" -ForegroundColor Blue
-		$results = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
+		$results = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $query
 		
 		if ($results) {
 		    Write-Host "`n--- Found $($results.Count) results ---" -ForegroundColor Green
