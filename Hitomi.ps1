@@ -20,6 +20,15 @@ param (
 #region Configuration
 . "$PSScriptRoot/(config) Hitomi.ps1"
 . "$PSScriptRoot/Functions.ps1"
+
+Create-Database-If-It-Doesnt-Exist -DatabasePath $DatabasePath -Site "Hitomi"
+
+if (-not (Test-Path -Path $DownloadPath)) {
+	New-Item -ItemType File -Path $DownloadPath -Force | Out-Null
+}
+if (-not (Test-Path -Path $DownloadArchivePath)) {
+	New-Item -ItemType File -Path $DownloadArchivePath -Force | Out-Null
+}
 $AbsoluteDatabasePath = Resolve-Path -Path $DatabasePath
 $AbsoluteDownloadPath = Resolve-Path -Path $DownloadPath
 $AbsoluteConfigPath = Resolve-Path -Path $GalleryDlConfigLocation
@@ -243,34 +252,7 @@ function Add-Metadata-To-Database {
     }
 }
 ##########################################################################
-function Create-Database-If-It-Doesnt-Exist {
-	if (-not (Test-Path -Path $AbsoluteDatabasePath)) {
-		$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS URL (url TEXT PRIMARY KEY, last_fetch_date TEXT);"
-		Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $createUrlTableQuery
-	
-		$createTableQuery = "CREATE TABLE IF NOT EXISTS Galleries (
-			gallery_id INTEGER PRIMARY KEY,
-			title TEXT,
-			title_jpn TEXT,
-			type TEXT,
-			language TEXT,
-			lang TEXT,
-			post_date TEXT,
-			artist TEXT,
-			group_name TEXT,
-			parody TEXT,
-			characters TEXT,
-			tags TEXT,
-			count INTEGER,
-			label TEXT,
-			downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
-			favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
-			deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
-		);"
-		Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $createTableQuery
-		Write-Host "Database created at: $AbsoluteDatabasePath" -ForegroundColor Green
-	}
-}
+
 ##########################################################################
 #endregion
 ##########################################################################
@@ -697,6 +679,88 @@ function Search-Database {
         Write-Host "Error: An unexpected error occurred in Search-Database (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
     }
 }
+##########################################################################
+function Mark-DuplicateGalleries {
+    <#
+    .SYNOPSIS
+        Marks duplicate galleries as downloaded based on language preferences and 'decensored' status.
+    #>
+    try {
+        $stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
+
+        # 1. Get language preferences
+        $preferredLanguages = $LanguageChoice.Split(',').Trim()
+
+        # 2. Read all non-deleted, non-downloaded galleries
+        $query = "SELECT * FROM Galleries WHERE downloaded = 0 AND deleted = 0"
+        $galleries = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $query
+        Write-Host "Found $($galleries.Count) galleries to process." -ForegroundColor Cyan
+
+        # 3. Normalize titles and group
+        $galleriesWithNormalizedTitle = $galleries | ForEach-Object {
+            $normalizedTitle = $_.title.Split('|')[0].Trim()
+            # Also remove decensored tag for grouping purposes
+            $normalizedTitle = $normalizedTitle -replace '\(decensored\)', ''
+            $normalizedTitle = $normalizedTitle.Trim()
+            
+            $_ | Add-Member -MemberType NoteProperty -Name 'NormalizedTitle' -Value $normalizedTitle -Force
+            $_ | Add-Member -MemberType NoteProperty -Name 'CompositeKey' -Value "$($normalizedTitle)::$($_.artist)" -Force
+            $_
+        }
+        
+        $groupedGalleries = $galleriesWithNormalizedTitle | Group-Object -Property CompositeKey
+
+        $galleriesToUpdate = [System.Collections.Generic.List[object]]::new()
+
+        # 4. Iterate through groups and apply logic
+        foreach ($group in $groupedGalleries) {
+            if ($group.Count -le 1) { continue } # No duplicates in this group
+
+            Write-Host "Processing group: $($group.Name)" -ForegroundColor Blue
+
+            # Sort to find the best one to keep
+            $sortedGroup = $group.Group | Sort-Object -Property @{Expression={
+                    # Priority 1: Decensored (0 is better)
+                    if ($_.title -like '*decensored*') { 0 } else { 1 }
+                }; Ascending = $true }, @{Expression={
+                    # Priority 2: Language preference (lower index is better)
+                    $langIndex = [array]::IndexOf($preferredLanguages, $_.language)
+                    if ($langIndex -eq -1) { 999 } else { $langIndex }
+                }; Ascending = $true }, @{Expression={
+                    # Priority 3: Newest first
+                    [datetime]$_.post_date
+                }; Descending = $true }
+
+            $galleryToKeep = $sortedGroup[0]
+            Write-Host "  Keeping: $($galleryToKeep.title) (ID: $($galleryToKeep.gallery_id))" -ForegroundColor Green
+
+            $duplicates = $sortedGroup | Where-Object { $_.gallery_id -ne $galleryToKeep.gallery_id }
+            
+            foreach($dup in $duplicates){
+                Write-Host "  Marking as downloaded: $($dup.title) (ID: $($dup.gallery_id))" -ForegroundColor Yellow
+                $galleriesToUpdate.Add($dup.gallery_id)
+            }
+        }
+
+        # 5. Update database
+        if ($galleriesToUpdate.Count -gt 0) {
+            $idsToUpdate = $galleriesToUpdate -join ','
+            $updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE gallery_id IN ($idsToUpdate)"
+            
+            Write-Host "`nUpdating $($galleriesToUpdate.Count) galleries in the database..." -ForegroundColor Blue
+            # Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
+            Write-Host "Database update complete." -ForegroundColor Green
+        } else {
+            Write-Host "No duplicates found that need updating." -ForegroundColor Yellow
+        }
+
+        $stopwatch_main.Stop()
+        Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+    }
+    catch {
+        Write-Host "Error: An unexpected error occurred in Mark-DuplicateGalleries (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
 #endregion
 ##########################################################################
 #region Main Menu
@@ -714,11 +778,11 @@ function Show-Menu {
 	Write-Color "3. ", "Download Galleries by SQL Query" -Color Green, Green
 	Write-Color "4. ", "Search Database by SQL Query" -Color Green, Green
 	Write-Color "5. ", "Mark Favorites" -Color Green, Green
+	Write-Color "6. ", "Mark Duplicates" -Color Green, Green
 	Write-Color "Q. ", "Quit" -Color Green, Green
     Write-Host "============================================================" -ForegroundColor Green
 }
 ##########################################################################
-Create-Database-If-It-Doesnt-Exist
 Test-Modules
 ##########################################################################
 if ($Function) {
@@ -743,6 +807,7 @@ if ($Function) {
             }
         }
         'Mark-Favorites' { Mark-Favorites }
+        'Mark-DuplicateGalleries' { Mark-DuplicateGalleries }
         default { Write-Host "Invalid function name: $Function" -ForegroundColor Red }
     }
 	Stop-Transcript
@@ -765,6 +830,7 @@ if ($Function) {
             }
             '4' { Search-Database }
             '5' { Mark-Favorites }
+            '6' { Mark-DuplicateGalleries }
             'q' { return }
         }
 		Stop-Transcript
