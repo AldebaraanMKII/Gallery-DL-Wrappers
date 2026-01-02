@@ -707,7 +707,7 @@ function Mark-DuplicateGalleries {
             $_ | Add-Member -MemberType NoteProperty -Name 'CompositeKey' -Value "$($normalizedTitle)::$($_.artist)" -Force
             $_
         }
-        
+##########################################################################
         $groupedGalleries = $galleriesWithNormalizedTitle | Group-Object -Property CompositeKey
 
         $galleriesToUpdate = [System.Collections.Generic.List[object]]::new()
@@ -720,28 +720,40 @@ function Mark-DuplicateGalleries {
 
             # Sort to find the best one to keep
             $sortedGroup = $group.Group | Sort-Object -Property @{Expression={
-                    # Priority 1: Decensored (0 is better)
-                    if ($_.title -like '*decensored*') { 0 } else { 1 }
-                }; Ascending = $true }, @{Expression={
-                    # Priority 2: Language preference (lower index is better)
+                    # Priority 1: Language preference (lower index is better)
                     $langIndex = [array]::IndexOf($preferredLanguages, $_.language)
                     if ($langIndex -eq -1) { 999 } else { $langIndex }
                 }; Ascending = $true }, @{Expression={
-                    # Priority 3: Newest first
+                    # Priority 2: Decensored (0 is better)
+                    if ($_.title -like '*decensored*') { 0 } else { 1 }
+                }; Ascending = $true }, @{Expression={
+                    # Priority 3: Page count (higher is better)
+                    [int]$_.count
+                }; Descending = $true }, @{Expression={
+                    # Priority 4: Tag count (higher is better)
+                    ($_.tags -split ',').Count
+                }; Descending = $true }, @{Expression={
+                    # Priority 5: Newest first
                     [datetime]$_.post_date
                 }; Descending = $true }
 
             $galleryToKeep = $sortedGroup[0]
-            Write-Host "  Keeping: $($galleryToKeep.title) (ID: $($galleryToKeep.gallery_id))" -ForegroundColor Green
+			
+			#check if decensored
+			$decensored = if ($galleryToKeep.title -like '*decensored*') { $true } else { $false }
+			
+            Write-Host "  Keeping: $($galleryToKeep.title) (ID: $($galleryToKeep.gallery_id)) (language: $($galleryToKeep.language)) (pages: $($galleryToKeep.count)) (Decensored: $decensored)" -ForegroundColor Green
 
             $duplicates = $sortedGroup | Where-Object { $_.gallery_id -ne $galleryToKeep.gallery_id }
             
             foreach($dup in $duplicates){
-                Write-Host "  Marking as downloaded: $($dup.title) (ID: $($dup.gallery_id))" -ForegroundColor Yellow
+				#check if decensored
+				$decensored = if ($dup.title -like '*decensored*') { $true } else { $false }
+                Write-Host "  Marking as downloaded: $($dup.title) (ID: $($dup.gallery_id)) (language: $($dup.language)) (pages: $($dup.count)) (Decensored: $decensored)" -ForegroundColor Yellow
                 $galleriesToUpdate.Add($dup.gallery_id)
             }
         }
-
+##########################################################################
         # 5. Update database
         if ($galleriesToUpdate.Count -gt 0) {
             $idsToUpdate = $galleriesToUpdate -join ','
@@ -756,8 +768,8 @@ function Mark-DuplicateGalleries {
 
         $stopwatch_main.Stop()
         Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
-    }
-    catch {
+##########################################################################
+    } catch {
         Write-Host "Error: An unexpected error occurred in Mark-DuplicateGalleries (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
     }
 }
