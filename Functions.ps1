@@ -19,7 +19,7 @@ function Test-Modules {
             }
         }
         Import-Module PSSQLite
-		
+#######################################################################
         if (-not (Get-Module -ListAvailable -Name PSWriteColor)) {
             Write-Host "Warning: The PSWriteColor module is not installed. This module is required for SQLite database operations." -ForegroundColor Yellow
             $install = Read-Host "Do you want to install it now? (y/n)"
@@ -40,7 +40,6 @@ function Test-Modules {
     }
 }
 #######################################################################
-
 function Handle-GalleryDlExitCode {
     param (
         [int]$ExitCode
@@ -68,3 +67,4 @@ function Handle-GalleryDlExitCode {
         return 'error'
     }
 }
+#######################################################################
