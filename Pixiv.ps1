@@ -21,6 +21,7 @@ param (
 . "$PSScriptRoot/(config) Pixiv.ps1"
 . "$PSScriptRoot/Functions.ps1"
 $AbsoluteDatabasePath = Resolve-Path -Path $DatabasePath
+$AbsoluteDownloadPath = Resolve-Path -Path $DownloadPath
 $AbsoluteConfigPath = Resolve-Path -Path $GalleryDlConfigLocation
 $AbsoluteCachePath = Resolve-Path -Path $CacheFilePath
 $AbsoluteCookiePath = Resolve-Path -Path $CookieFilePath
@@ -308,7 +309,7 @@ function Invoke-PostDL {
 			$currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
 			
 			Write-Host "`nProcessing: $Label" -ForegroundColor Blue
-            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.pixiv.cookies=`"$AbsoluteCookiePath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' "
+            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.pixiv.cookies=`"$AbsoluteCookiePath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' "
             if ($CreateMetadataJson) {
                 # $command += "--write-info-json "
                 $command += "-P 'metadata@post' "
@@ -328,7 +329,7 @@ function Invoke-PostDL {
             if ($result -eq 'success') {
                 # now update profile_image if needed
                 $profileImageUrl = $null
-                $metadataTempDir = Join-Path -Path $DownloadPath -ChildPath "MetadataTemp\$Label"
+                $metadataTempDir = Join-Path -Path $AbsoluteDownloadPath -ChildPath "MetadataTemp\$Label"
 ######################## 
                 $firstJsonFile = Get-ChildItem -Path $metadataTempDir -Filter "*.json" -Recurse | Select-Object -First 1
                 if ($firstJsonFile) {
@@ -401,7 +402,7 @@ function Import-PostInfo {
         $CurrentDate = Get-Date -Format "yyyyMMdd_HHmmss"
 			
 			
-		$MetadataBaseDir = Join-Path -Path "$DownloadPath" -ChildPath "MetadataTemp"
+		$MetadataBaseDir = Join-Path -Path "$AbsoluteDownloadPath" -ChildPath "MetadataTemp"
 ##########################################################################
         if (Test-Path -Path $MetadataBaseDir) {
             $labelDirs = Get-ChildItem -Path $MetadataBaseDir -Directory
@@ -509,7 +510,7 @@ function Download-Post {
 					$regex = "[$([regex]::Escape($allInvalidChars))]"
 					$sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
 					
-					$galleryMainFolder = Join-Path -Path $DownloadPath -ChildPath $sanitizedDirectoryName
+					$galleryMainFolder = Join-Path -Path $AbsoluteDownloadPath -ChildPath $sanitizedDirectoryName
 					$galleryChapterFolder = if ($TachiyomiCompatibility) { 
 						# Resolve chapter folder path using PowerShell
 						$psResolvedChapterFolder = $TachiyomiChapterFolderVariable

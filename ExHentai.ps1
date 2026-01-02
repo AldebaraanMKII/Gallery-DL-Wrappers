@@ -8,6 +8,7 @@ param (
 . "$PSScriptRoot/(config) ExHentai.ps1"
 . "$PSScriptRoot/Functions.ps1"
 $AbsoluteDatabasePath = Resolve-Path -Path $DatabasePath
+$AbsoluteDownloadPath = Resolve-Path -Path $DownloadPath
 $AbsoluteConfigPath = Resolve-Path -Path $GalleryDlConfigLocation
 # $AbsoluteCachePath = Resolve-Path -Path $CacheFilePath
 $AbsoluteCookiePath = Resolve-Path -Path $CookieFilePath
@@ -372,7 +373,7 @@ function Invoke-GalleryDL {
                 }
             }
 			
-			$MetadataTempPath = Join-Path -Path $DownloadPath -ChildPath (Join-Path "MetadataTemp" $Label)
+			$MetadataTempPath = Join-Path -Path $AbsoluteDownloadPath -ChildPath (Join-Path "MetadataTemp" $Label)
 			if (Test-Path -Path $MetadataTempPath) {
 				$jsonFiles = Get-ChildItem -Path $MetadataTempPath -Filter "*.json" -File
 				if ($jsonFiles) {
@@ -392,7 +393,7 @@ function Invoke-GalleryDL {
 				}
 			}
 
-            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.exhentai.cookies=`"$AbsoluteCookiePath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' "
+            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.exhentai.cookies=`"$AbsoluteCookiePath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' "
             if ($CreateMetadataJson) {
                 # $command += "--write-info-json "
                 $command += "-P 'metadata@post' "
@@ -432,7 +433,7 @@ function Import-GalleryInfo {
 		
         $CurrentDate = Get-Date -Format "yyyyMMdd_HHmmss"
 
-		$MetadataBaseDir = Join-Path -Path "$DownloadPath" -ChildPath "MetadataTemp"
+		$MetadataBaseDir = Join-Path -Path "$AbsoluteDownloadPath" -ChildPath "MetadataTemp"
 ##########################################################################
         if (Test-Path -Path $MetadataBaseDir) {
             $labelDirs = Get-ChildItem -Path $MetadataBaseDir -Directory
@@ -536,7 +537,7 @@ function Download-Gallery {
 					$regex = "[$([regex]::Escape($allInvalidChars))]"
 					$sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
 	
-					$galleryMainFolder = Join-Path -Path $DownloadPath -ChildPath $sanitizedDirectoryName
+					$galleryMainFolder = Join-Path -Path $AbsoluteDownloadPath -ChildPath $sanitizedDirectoryName
 					$galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
 ##########################################################################
 					$gdlFilenameFormat = $FilenameVariable

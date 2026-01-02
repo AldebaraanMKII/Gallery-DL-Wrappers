@@ -21,6 +21,7 @@ param (
 . "$PSScriptRoot/(config) Hitomi.ps1"
 . "$PSScriptRoot/Functions.ps1"
 $AbsoluteDatabasePath = Resolve-Path -Path $DatabasePath
+$AbsoluteDownloadPath = Resolve-Path -Path $DownloadPath
 $AbsoluteConfigPath = Resolve-Path -Path $GalleryDlConfigLocation
 # $AbsoluteCachePath = Resolve-Path -Path $CacheFilePath
 $AbsoluteDownloadArchivePath = Resolve-Path -Path $DownloadArchivePath
@@ -305,7 +306,7 @@ function Invoke-GalleryDL {
                 }
             }
 			
-            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -d `"$DownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' "
+            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' "
             if ($CreateMetadataJson) {
                 # $command += "--write-info-json "
                 $command += "-P 'metadata@post' "
@@ -345,7 +346,7 @@ function Import-GalleryInfo {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
         $CurrentDate = Get-Date -Format "yyyyMMdd_HHmmss"
 
-		$MetadataBaseDir = Join-Path -Path "$DownloadPath" -ChildPath "MetadataTemp"
+		$MetadataBaseDir = Join-Path -Path "$AbsoluteDownloadPath" -ChildPath "MetadataTemp"
 ##########################################################################
         if (Test-Path -Path $MetadataBaseDir) {
             $labelDirs = Get-ChildItem -Path $MetadataBaseDir -Directory
@@ -449,7 +450,7 @@ function Download-Gallery {
 					$regex = "[$([regex]::Escape($allInvalidChars))]"
 					$sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
 					
-					$galleryMainFolder = Join-Path -Path $DownloadPath -ChildPath $sanitizedDirectoryName
+					$galleryMainFolder = Join-Path -Path $AbsoluteDownloadPath -ChildPath $sanitizedDirectoryName
 					$galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
 	
 					$gdlFilenameFormat = $FilenameVariable
