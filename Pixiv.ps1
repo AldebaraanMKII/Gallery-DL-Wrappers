@@ -23,6 +23,7 @@ param (
 $AbsoluteConfigPath = Resolve-Path -Path $GalleryDlConfigLocation
 $AbsoluteCachePath = Resolve-Path -Path $CacheFilePath
 $AbsoluteCookiePath = Resolve-Path -Path $CookieFilePath
+$AbsoluteDownloadArchivePath = Resolve-Path -Path $DownloadArchivePath
 #endregion
 ##########################################################################
 #region Helper Functions
@@ -593,11 +594,16 @@ function Download-Post {
 						"-f", $gdlFilenameFormat,
 						"-o", "directory=."
 					)
+					
 					if ($CreateMetadataJson) {
 						# $gdlArgs += "--write-info-json"
 						$gdlArgs += "-P", "metadata@post"
 						$gdlArgs += "-O", "filename=$gdlMetadataFilenameFormat"
 						$gdlArgs += "-O", "exclude='[`"frames`"]'"
+					}
+					
+					if ($UseArchiveForDownloads) {
+						$gdlArgs += "--download-archive", "$AbsoluteDownloadArchivePath"
 					}
 					
 					$gdlArgs += $postUrl

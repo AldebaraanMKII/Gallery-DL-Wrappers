@@ -22,6 +22,7 @@ param (
 . "$PSScriptRoot/Functions.ps1"
 $AbsoluteConfigPath = Resolve-Path -Path $GalleryDlConfigLocation
 # $AbsoluteCachePath = Resolve-Path -Path $CacheFilePath
+$AbsoluteDownloadArchivePath = Resolve-Path -Path $DownloadArchivePath
 #endregion
 ##########################################################################
 #region Helper Functions
@@ -499,11 +500,16 @@ function Download-Gallery {
 						"-f", $gdlFilenameFormat,
 						"-o", "directory=."
 					)
+					
 					if ($CreateMetadataJson) {
 						# $gdlArgs += "--write-info-json"
 						$gdlArgs += "-P", "metadata@post"
 						$gdlArgs += "-O", "filename=$gdlMetadataFilenameFormat"
 						$gdlArgs += "-O", "exclude='[`"frames`"]'"
+					}
+					
+					if ($UseArchiveForDownloads) {
+						$gdlArgs += "--download-archive", "$AbsoluteDownloadArchivePath"
 					}
 					
 					$gdlArgs += $galleryUrl
