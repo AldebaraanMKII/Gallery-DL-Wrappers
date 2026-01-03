@@ -760,7 +760,7 @@ function Mark-DuplicateGalleries {
             $updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE gallery_id IN ($idsToUpdate)"
             
             Write-Host "`nUpdating $($galleriesToUpdate.Count) galleries in the database..." -ForegroundColor Blue
-            # Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
+            Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
             Write-Host "Database update complete." -ForegroundColor Green
         } else {
             Write-Host "No duplicates found that need updating." -ForegroundColor Yellow
