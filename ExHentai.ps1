@@ -13,9 +13,9 @@ Create-Database-If-It-Doesnt-Exist -DatabasePath $DatabasePath -Site "ExHentai"
 if (-not (Test-Path -Path $DownloadPath)) {
 	New-Item -ItemType File -Path $DownloadPath -Force | Out-Null
 }
-if (-not (Test-Path -Path $CookieFilePath)) {
-	New-Item -ItemType File -Path $CookieFilePath -Force | Out-Null
-}
+# if (-not (Test-Path -Path $CookieFilePath)) {
+	# New-Item -ItemType File -Path $CookieFilePath -Force | Out-Null
+# }
 if (-not (Test-Path -Path $DownloadArchivePath)) {
 	New-Item -ItemType File -Path $DownloadArchivePath -Force | Out-Null
 }
@@ -357,7 +357,7 @@ function Invoke-GalleryDL {
                     continue # Skip to the next item in the UrlList
                 }
             }
-			
+##########################################################################
 			$MetadataTempPath = Join-Path -Path $AbsoluteDownloadPath -ChildPath (Join-Path "MetadataTemp" $Label)
 			if (Test-Path -Path $MetadataTempPath) {
 				$jsonFiles = Get-ChildItem -Path $MetadataTempPath -Filter "*.json" -File
@@ -376,8 +376,11 @@ function Invoke-GalleryDL {
 						Write-Host "`nResuming from gallery ID: $minGid" -ForegroundColor Green
 					}
 				}
+			#if directory doesn't exist, create it
+			} else {
+				New-Item -Path $MetadataTempPath -ItemType Directory -Force | Out-Null
 			}
-
+##########################################################################
             $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.exhentai.cookies=`"$AbsoluteCookiePath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' "
             if ($CreateMetadataJson) {
                 # $command += "--write-info-json "
@@ -402,8 +405,8 @@ function Invoke-GalleryDL {
         }
 		$stopwatch_main.Stop()
 		Write-Host "`nFinished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
-    }
-    catch {
+##########################################################################
+    } catch {
         Write-Host "Error: An unexpected error occurred in Invoke-GalleryDL (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
     }
 }
