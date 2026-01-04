@@ -749,7 +749,7 @@ function Mark-DuplicateGalleries {
             foreach($dup in $duplicates){
 				#check if decensored
 				$decensored = if ($dup.title -like '*decensored*') { $true } else { $false }
-                Write-Host "  Marking as downloaded: $($dup.title) (ID: $($dup.gallery_id)) (language: $($dup.language)) (pages: $($dup.count))  (date: $($dup.post_date)) (Decensored: $decensored)" -ForegroundColor Yellow
+                Write-Host "  Marking as duplicate_or_language_preference: $($dup.title) (ID: $($dup.gallery_id)) (language: $($dup.language)) (pages: $($dup.count))  (date: $($dup.post_date)) (Decensored: $decensored)" -ForegroundColor Yellow
                 $galleriesToUpdate.Add($dup.gallery_id)
             }
         }
@@ -773,6 +773,7 @@ function Mark-DuplicateGalleries {
         Write-Host "Error: An unexpected error occurred in Mark-DuplicateGalleries (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
     }
 }
+##########################################################################
 #endregion
 ##########################################################################
 #region Main Menu

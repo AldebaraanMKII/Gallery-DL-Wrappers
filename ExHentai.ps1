@@ -773,6 +773,101 @@ function Search-Database {
         Write-Host "Error: An unexpected error occurred in Search-Database (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
     }
 }
+##########################################################################
+function Mark-DuplicateGalleries {
+    <#
+    .SYNOPSIS
+        Marks duplicate galleries as downloaded based on language preferences and 'decensored' status.
+    #>
+    try {
+        $stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
+
+        # 1. Get language preferences
+        $preferredLanguages = $LanguageChoice.Split(',').Trim()
+
+        # 2. Read all non-deleted, duplicate_or_language_preference = 0 galleries
+        $query = "SELECT * FROM Galleries WHERE duplicate_or_language_preference = 0 AND deleted = 0"
+        $galleries = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $query
+        Write-Host "`nFound $($galleries.Count) galleries to process." -ForegroundColor Cyan
+
+        # 3. Normalize titles and group
+        $galleriesWithNormalizedTitle = $galleries | ForEach-Object {
+            $normalizedTitle = $_.title.Split('|')[0].Trim()
+            # Also remove decensored tag for grouping purposes
+            $normalizedTitle = $normalizedTitle -replace '\(decensored\)', ''
+            $normalizedTitle = $normalizedTitle.Trim()
+            
+            $_ | Add-Member -MemberType NoteProperty -Name 'NormalizedTitle' -Value $normalizedTitle -Force
+            $_ | Add-Member -MemberType NoteProperty -Name 'CompositeKey' -Value "$($normalizedTitle)::$($_.artists)" -Force
+            $_
+        }
+##########################################################################
+        $groupedGalleries = $galleriesWithNormalizedTitle | Group-Object -Property CompositeKey
+
+        $galleriesToUpdate = [System.Collections.Generic.List[object]]::new()
+
+        # 4. Iterate through groups and apply logic
+        foreach ($group in $groupedGalleries) {
+            if ($group.Count -le 1) { continue } # No duplicates in this group
+
+            Write-Host "Processing group: $($group.Name)" -ForegroundColor Blue
+
+            # Sort to find the best one to keep
+            $sortedGroup = $group.Group | Sort-Object -Property @{Expression={
+                    # Priority 1: Language preference (lower index is better)
+                    $langIndex = [array]::IndexOf($preferredLanguages, $_.language)
+                    if ($langIndex -eq -1) { 999 } else { $langIndex }
+                }; Ascending = $true }, @{Expression={
+                    # Priority 2: Decensored (0 is better)
+                    if ($_.title -like '*decensored*') { 0 } else { 1 }
+                }; Ascending = $true }, @{Expression={
+                    # Priority 3: Page count (higher is better)
+                    [int]$_.filecount
+                }; Descending = $true }, @{Expression={
+                    # Priority 4: Tag count (higher is better)
+                    ($_.tags -split ',').Count
+                }; Descending = $true }, @{Expression={
+                    # Priority 5: Newest first
+                    [datetime]$_.post_date
+                }; Descending = $true }
+
+            $galleryToKeep = $sortedGroup[0]
+			
+			#check if decensored
+			$decensored = if ($galleryToKeep.title -like '*decensored*') { $true } else { $false }
+			
+            Write-Host "  Keeping: $($galleryToKeep.title) (ID: $($galleryToKeep.gid)) (language: $($galleryToKeep.language)) (pages: $($galleryToKeep.filecount)) (date: $($galleryToKeep.post_date)) (Decensored: $decensored)" -ForegroundColor Green
+
+            $duplicates = $sortedGroup | Where-Object { $_.gid -ne $galleryToKeep.gid }
+            
+            foreach($dup in $duplicates){
+				#check if decensored
+				$decensored = if ($dup.title -like '*decensored*') { $true } else { $false }
+                Write-Host "  Marking as duplicate_or_language_preference: $($dup.title) (ID: $($dup.gid)) (language: $($dup.language)) (pages: $($dup.filecount))  (date: $($dup.post_date)) (Decensored: $decensored)" -ForegroundColor Yellow
+                $galleriesToUpdate.Add($dup.gid)
+            }
+        }
+##########################################################################
+        # 5. Update database
+        if ($galleriesToUpdate.Count -gt 0) {
+            $idsToUpdate = $galleriesToUpdate -join ','
+            $updateQuery = "UPDATE Galleries SET duplicate_or_language_preference = 1 WHERE gid IN ($idsToUpdate)"
+            
+            Write-Host "`nUpdating $($galleriesToUpdate.Count) galleries in the database..." -ForegroundColor Blue
+            Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
+            Write-Host "Database update complete." -ForegroundColor Green
+        } else {
+            Write-Host "No duplicates found that need updating." -ForegroundColor Yellow
+        }
+
+        $stopwatch_main.Stop()
+        Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+##########################################################################
+    } catch {
+        Write-Host "Error: An unexpected error occurred in Mark-DuplicateGalleries (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
+##########################################################################
 #endregion
 ##########################################################################
 #region Main Menu
@@ -784,6 +879,7 @@ function Show-Menu {
 	Write-Color "3. ", "Download Posts by SQL Query" -Color Green, Green
 	Write-Color "4. ", "Search Database by SQL Query" -Color Green, Green
 	Write-Color "5. ", "Mark Favorites" -Color Green, Green
+	Write-Color "6. ", "Mark Duplicates" -Color Green, Green
 	Write-Color "Q. ", "Quit" -Color Green, Green
     Write-Host "============================================================" -ForegroundColor Green
 }
@@ -813,6 +909,7 @@ if ($Function) {
             }
         }
         'Mark-Favorites' { Mark-Favorites }
+        'Mark-DuplicateGalleries' { Mark-DuplicateGalleries }
         default { Write-Host "Invalid function name: $Function" -ForegroundColor Red }
     }
 	Stop-Transcript
@@ -835,6 +932,7 @@ if ($Function) {
             }
             '4' { Search-Database }
             '5' { Mark-Favorites }
+            '6' { Mark-DuplicateGalleries }
             'q' { return }
         }
 		Stop-Transcript
