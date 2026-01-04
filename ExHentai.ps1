@@ -477,7 +477,7 @@ function Download-Gallery {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 		
         if (-not ($WhereClause)) {
-			Write-Host "Available columns for query: gid, token, title, title_jpn, eh_category, uploader, artists, post_date, language, lang, filesize, filecount, tags, label, downloaded, favorite, deleted, ai_generated" -ForegroundColor Green
+			Write-Host "Available columns for query: gid [int], token [string], title [string], title_jpn [string], eh_category [string], uploader [string], artists [string], parody [string], characters [string], post_date [string], language [string], lang [string], filesize [int], filecount [int], tags [string], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], ai_generated [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
 			
             $WhereClause = Read-Host "Enter WHERE clause for download"
         }
@@ -705,7 +705,7 @@ function Search-Database {
     try {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 		
-		Write-Host "Available columns for search: gid [int], token [string], title [string], title_jpn [string], eh_category [string], uploader [string], artists [string], parody [string], characters [string], post_date [string], language [string], lang [string], filesize [int], filecount [int], tags [string], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], ai_generated [int|0/1]" -ForegroundColor Green
+		Write-Host "Available columns for search: gid [int], token [string], title [string], title_jpn [string], eh_category [string], uploader [string], artists [string], parody [string], characters [string], post_date [string], language [string], lang [string], filesize [int], filecount [int], tags [string], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], ai_generated [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
 		
         if (!($WhereClause)) {
 		    $whereClause = Read-Host "Enter WHERE clause to search the database (e.g., language = 'Japanese' AND filecount > 50)"

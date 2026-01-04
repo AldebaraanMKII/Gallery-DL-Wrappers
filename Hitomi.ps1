@@ -385,7 +385,7 @@ function Download-Gallery {
 
 		
         if (-not ($WhereClause)) {
-			Write-Host "Available columns for query: gallery_id [int], title [string], title_jpn [string], type [string], language [string], lang [string], post_date [string], tags [string], artist [string], group_name [string], parody [string], characters [string], count [int], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1]" -ForegroundColor Green
+			Write-Host "Available columns for query: gallery_id [int], title [string], title_jpn [string], type [string], language [string], lang [string], post_date [string], tags [string], artist [string], group_name [string], parody [string], characters [string], count [int], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
 			
             $WhereClause = Read-Host "Enter WHERE clause for download"
         }
@@ -613,7 +613,7 @@ function Search-Database {
     try {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 
-        Write-Host "Available columns for search: gallery_id [int], title [string], title_jpn [string], type [string], language [string], lang [string], post_date [string], tags [string], artist [string], group_name [string], parody [string], characters [string], count [int], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1]" -ForegroundColor Green
+        Write-Host "Available columns for search: gallery_id [int], title [string], title_jpn [string], type [string], language [string], lang [string], post_date [string], tags [string], artist [string], group_name [string], parody [string], characters [string], count [int], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
         
         if (!($WhereClause)) {
             $WhereClause = Read-Host "Enter WHERE clause to search the database (e.g., language = 'english' AND count > 50)"
@@ -691,8 +691,8 @@ function Mark-DuplicateGalleries {
         # 1. Get language preferences
         $preferredLanguages = $LanguageChoice.Split(',').Trim()
 
-        # 2. Read all non-deleted, non-downloaded galleries
-        $query = "SELECT * FROM Galleries WHERE downloaded = 0 AND deleted = 0"
+        # 2. Read all non-deleted, duplicate_or_language_preference = 0 galleries
+        $query = "SELECT * FROM Galleries WHERE duplicate_or_language_preference = 0 AND deleted = 0"
         $galleries = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $query
         Write-Host "`nFound $($galleries.Count) galleries to process." -ForegroundColor Cyan
 
@@ -757,7 +757,7 @@ function Mark-DuplicateGalleries {
         # 5. Update database
         if ($galleriesToUpdate.Count -gt 0) {
             $idsToUpdate = $galleriesToUpdate -join ','
-            $updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE gallery_id IN ($idsToUpdate)"
+            $updateQuery = "UPDATE Galleries SET duplicate_or_language_preference = 1 WHERE gallery_id IN ($idsToUpdate)"
             
             Write-Host "`nUpdating $($galleriesToUpdate.Count) galleries in the database..." -ForegroundColor Blue
             Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery

@@ -96,7 +96,8 @@ function Create-Database-If-It-Doesnt-Exist {
 				label TEXT,
 				downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
 				favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
-				deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
+				deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1)),
+				duplicate_or_language_preference INTEGER DEFAULT 0 CHECK (duplicate_or_language_preference IN (0,1))
 			);"
 			Invoke-SqliteQuery -DataSource $DatabasePath -Query $createTableQuery
 			Write-Host "Database created at: $DatabasePath" -ForegroundColor Green
@@ -152,7 +153,8 @@ function Create-Database-If-It-Doesnt-Exist {
 				label TEXT,
 				downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
 				favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
-				deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
+				deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1)),
+				duplicate_or_language_preference INTEGER DEFAULT 0 CHECK (duplicate_or_language_preference IN (0,1))
 			);"
 			Invoke-SqliteQuery -DataSource $DatabasePath -Query $createTableQuery
 			Write-Host "Database created at: $DatabasePath" -ForegroundColor Green
