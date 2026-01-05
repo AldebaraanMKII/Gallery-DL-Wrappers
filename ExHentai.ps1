@@ -79,11 +79,11 @@ function New-ComicInfoXml {
         $tyNamespace = "http://www.w3.org/2001/XMLSchema"
         $publishingStatus = $xml.CreateElement("ty", "PublishingStatusTachiyomi", $tyNamespace)
         $publishingStatus.InnerText = "Completed"
-        $root.AppendChild($publishingStatus)
+        $root.AppendChild($publishingStatus) | Out-Null
 
         $categories = $xml.CreateElement("ty", "Categories", $tyNamespace)
         $categories.InnerText = "exhentai"
-        $root.AppendChild($categories)
+        $root.AppendChild($categories) | Out-Null
 
         if (-not [string]::IsNullOrWhiteSpace($Gallery.date)) {
             $date = [datetime]::ParseExact($Gallery.date, "yyyy-MM-dd HH:mm:ss", $null)
