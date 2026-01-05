@@ -71,13 +71,13 @@ function New-ComicInfoXml {
         $root.AppendChild($xml.CreateElement("Web")).InnerText = "https://www.pixiv.net/en/artworks/$($Post.post_id)"
         
         $tyNamespace = "http://www.w3.org/2001/XMLSchema"
-        $publishingStatus = $xml.CreateElement("ty", "PublishingStatusTachiyomi", $tyNamespace)
+        [void]$publishingStatus = $xml.CreateElement("ty", "PublishingStatusTachiyomi", $tyNamespace)
         $publishingStatus.InnerText = "Completed"
-        $root.AppendChild($publishingStatus)
+        [void]$root.AppendChild($publishingStatus)
 
-        $categories = $xml.CreateElement("ty", "Categories", $tyNamespace)
+        [void]$categories = $xml.CreateElement("ty", "Categories", $tyNamespace)
         $categories.InnerText = "pixiv"
-        $root.AppendChild($categories)
+        [void]$root.AppendChild($categories)
 
         $date = [datetime]::ParseExact($Post.date, "yyyy-MM-dd HH:mm:ss", $null)
         $root.AppendChild($xml.CreateElement("Day")).InnerText = $date.Day
