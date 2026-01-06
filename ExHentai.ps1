@@ -792,7 +792,7 @@ function Mark-DuplicateGalleries {
 
         # 3. Normalize titles and group
         $galleriesWithNormalizedTitle = $galleries | ForEach-Object {
-            $normalizedTitle = $_.title.Split('|')[0].Trim()
+            $normalizedTitle = $_.title.Trim()
             # Also remove decensored tag for grouping purposes
             $normalizedTitle = $normalizedTitle -replace '\(decensored\)', ''
             $normalizedTitle = $normalizedTitle.Trim()
@@ -853,7 +853,7 @@ function Mark-DuplicateGalleries {
             $idsToUpdate = $galleriesToUpdate -join ','
             $updateQuery = "UPDATE Galleries SET duplicate_or_language_preference = 1 WHERE gid IN ($idsToUpdate)"
             
-            Write-Host "`nUpdating $($galleriesToUpdate.Count) galleries in the database..." -ForegroundColor Blue
+            Write-Host "`nSetting $($galleriesToUpdate.Count) galleries (out of $($galleries.Count)) as duplicate_or_language_preference in the database..." -ForegroundColor Blue
             Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
             Write-Host "Database update complete." -ForegroundColor Green
         } else {
