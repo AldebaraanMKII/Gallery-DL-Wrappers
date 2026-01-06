@@ -130,6 +130,9 @@ function Create-Database-If-It-Doesnt-Exist {
 			Write-Host "Database created at: $DatabasePath" -ForegroundColor Green
 #######################################################################
 		} elseif ($Site -eq "ExHentai") {
+			$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS Data (last_quota_limit_date TEXT);"
+			Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
+			
 			$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS URL (url TEXT PRIMARY KEY, last_fetch_date TEXT);"
 			Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
 		
