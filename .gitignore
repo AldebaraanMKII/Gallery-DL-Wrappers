@@ -11,4 +11,5 @@
 # Ignore others
 *.csv
 *.xml
+*.sqlite3-journal
 

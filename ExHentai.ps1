@@ -511,6 +511,14 @@ function Download-Gallery {
 								$formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
 								$psResolvedDirectory = $psResolvedDirectory -replace $match.Value, $formattedDate
 							}
+						} elseif ($prop.Name -eq 'title') {
+							$placeholder = "%title%" # truncate title to max length 
+							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) {
+								$prop.Value.Substring(0, $MaxTitleCharacters) 
+							} else { 
+								$prop.Value 
+							} 
+							$psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $truncatedTitle 	
 						} else {
 							$placeholder = "%$($prop.Name)%"
 							$psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $prop.Value
@@ -537,6 +545,14 @@ function Download-Gallery {
 								$formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
 								$gdlFilenameFormat = $gdlFilenameFormat -replace $match.Value, $formattedDate
 							}
+						} elseif ($prop.Name -eq 'title') {
+							$placeholder = "%title%" # truncate title to max length 
+							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) {
+								$prop.Value.Substring(0, $MaxTitleCharacters) 
+							} else { 
+								$prop.Value 
+							} 
+							$gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $truncatedTitle 	
 						} else {
 							$placeholder = "%$($prop.Name)%"
 							$gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $prop.Value
@@ -559,6 +575,14 @@ function Download-Gallery {
 								$formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
 								$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $match.Value, $formattedDate
 							}
+						} elseif ($prop.Name -eq 'title') {
+							$placeholder = "%title%" # truncate title to max length 
+							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) {
+								$prop.Value.Substring(0, $MaxTitleCharacters) 
+							} else { 
+								$prop.Value 
+							} 
+							$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $truncatedTitle 	
 						} else {
 							$placeholder = "%$($prop.Name)%"
 							$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $prop.Value

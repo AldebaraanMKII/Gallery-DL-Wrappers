@@ -417,12 +417,20 @@ function Download-Gallery {
 								$formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
 								$psResolvedDirectory = $psResolvedDirectory -replace $match.Value, $formattedDate
 							}
+						} elseif ($prop.Name -eq 'title') {
+							$placeholder = "%title%" # truncate title to max length 
+							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) { 
+								$prop.Value.Substring(0, $MaxTitleCharacters) 
+							} else { 
+								$prop.Value 
+							} 
+							$psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $truncatedTitle 	
 						} else {
 							$placeholder = "%$($prop.Name)%"
 							$psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $prop.Value
 						}
 					}
-	
+##########################################################################
 					$unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
 					$psResolvedDirectory = $psResolvedDirectory -replace '%unix_timestamp%', $unixTimestamp
 	
@@ -434,7 +442,7 @@ function Download-Gallery {
 					
 					$galleryMainFolder = Join-Path -Path $AbsoluteDownloadPath -ChildPath $sanitizedDirectoryName
 					$galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
-	
+##########################################################################
 					$gdlFilenameFormat = $FilenameVariable
 					$groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($gallery.group_name)) { $gallery.group_name } else { $gallery.artist }
 					$gdlFilenameFormat = $gdlFilenameFormat -replace '%Group_else_Artist%', $groupOrArtistValue
@@ -446,6 +454,14 @@ function Download-Gallery {
 								$formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
 								$gdlFilenameFormat = $gdlFilenameFormat -replace $match.Value, $formattedDate
 							}
+						} elseif ($prop.Name -eq 'title') {
+							$placeholder = "%title%" # truncate title to max length 
+							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) { 
+								$prop.Value.Substring(0, $MaxTitleCharacters) 
+							} else { 
+								$prop.Value 
+							} 
+							$gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $truncatedTitle 	
 						} else {
 							$placeholder = "%$($prop.Name)%"
 							$gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $prop.Value
@@ -467,6 +483,14 @@ function Download-Gallery {
 								$formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
 								$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $match.Value, $formattedDate
 							}
+						} elseif ($prop.Name -eq 'title') {
+							$placeholder = "%title%" # truncate title to max length 
+							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) { 
+								$prop.Value.Substring(0, $MaxTitleCharacters) 
+							} else { 
+								$prop.Value 
+							} 
+							$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $truncatedTitle 	
 						} else {
 							$placeholder = "%$($prop.Name)%"
 							$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $prop.Value

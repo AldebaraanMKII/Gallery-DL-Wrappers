@@ -501,6 +501,14 @@ function Download-Post {
 									$formattedDate = (Get-Date $post.date).ToString($dateFormat)
 									$psResolvedChapterFolder = $psResolvedChapterFolder -replace $match.Value, $formattedDate
 								}
+							} elseif ($prop.Name -eq 'title') {
+								$placeholder = "%title%" # truncate title to max length 
+								$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) { 
+									$prop.Value.Substring(0, $MaxTitleCharacters) 
+								} else { 
+									$prop.Value 
+								} 
+								$psResolvedChapterFolder = $psResolvedChapterFolder -replace $placeholder, $truncatedTitle 	
 							} else {
 								$placeholder = "%$($prop.Name)%"
 								$psResolvedChapterFolder = $psResolvedChapterFolder -replace $placeholder, $prop.Value
@@ -528,7 +536,14 @@ function Download-Post {
 								$dateFormat = $match.Groups[1].Value
 								$formattedDate = (Get-Date $post.date).ToString($dateFormat)
 								$gdlFilenameFormat = $gdlFilenameFormat -replace $match.Value, $formattedDate
-							}
+						} elseif ($prop.Name -eq 'title') {
+							$placeholder = "%title%" # truncate title to max length 
+							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) {
+								$prop.Value.Substring(0, $MaxTitleCharacters) 
+							} else { 
+								$prop.Value 
+							} 
+							$gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $truncatedTitle 	
 						} else {
 							$placeholder = "%$($prop.Name)%"
 							$gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $prop.Value
@@ -554,7 +569,14 @@ function Download-Post {
 								$dateFormat = $match.Groups[1].Value
 								$formattedDate = (Get-Date $post.date).ToString($dateFormat)
 								$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $match.Value, $formattedDate
-							}
+						} elseif ($prop.Name -eq 'title') {
+							$placeholder = "%title%" # truncate title to max length 
+							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) {
+								$prop.Value.Substring(0, $MaxTitleCharacters) 
+							} else { 
+								$prop.Value 
+							} 
+							$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $truncatedTitle 	
 						} else {
 							$placeholder = "%$($prop.Name)%"
 							$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $prop.Value
