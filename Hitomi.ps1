@@ -292,7 +292,7 @@ function Invoke-GalleryDL {
             if ($CreateMetadataJson) {
                 # $command += "--write-info-json "
                 $command += "-P 'metadata@post' "
-                $command += "-O filename='({gallery_id}) {title}.json' "
+                $command += "-O filename='({gallery_id}) {title[:$MaxTitleCharacters]}.json' "
                 $command += "-O exclude='[`"frames`"]' "
             }
             $command += "--no-download --range 0 `"$URL`""

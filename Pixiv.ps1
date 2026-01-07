@@ -292,7 +292,7 @@ function Invoke-PostDL {
             if ($CreateMetadataJson) {
                 # $command += "--write-info-json "
                 $command += "-P 'metadata@post' "
-                $command += "-O filename='[{user['name']}] ({id}) {title}.json' "
+                $command += "-O filename='[{user['name']}] ({id}) {title[:$MaxTitleCharacters]}.json' "
                 $command += "-O exclude='[`"frames`"]' "
                 # $command += "--post-range 1 "
             }
