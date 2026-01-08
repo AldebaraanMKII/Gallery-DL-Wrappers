@@ -295,6 +295,9 @@ function Invoke-PostDL {
                 $command += "-O exclude='[`"frames`"]' "
                 # $command += "--post-range 1 "
             }
+            if ($GalleryDLVerbose) {
+                $command += "--verbose "
+            }
             $command += "--no-download `"$URL`""
 			
 			Write-Host "Executing command: $command" -ForegroundColor Blue
@@ -605,6 +608,10 @@ function Download-Post {
 					
 					if ($UseArchiveForDownloads) {
 						$gdlArgs += "--download-archive", "$AbsoluteDownloadArchivePath"
+					}
+					
+					if ($GalleryDLVerbose) {
+						$gdlArgs += "--verbose"
 					}
 					
 					$gdlArgs += $postUrl

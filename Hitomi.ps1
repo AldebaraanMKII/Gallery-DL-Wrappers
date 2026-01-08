@@ -295,6 +295,9 @@ function Invoke-GalleryDL {
                 $command += "-O filename='({gallery_id}) {title[:$MaxTitleCharacters]}.json' "
                 $command += "-O exclude='[`"frames`"]' "
             }
+            if ($GalleryDLVerbose) {
+                $command += "--verbose "
+            }
             $command += "--no-download --range 0 `"$URL`""
 			
             Write-Host "`nExecuting command: $command" -ForegroundColor Blue
@@ -521,6 +524,10 @@ function Download-Gallery {
 					
 					if ($UseArchiveForDownloads) {
 						$gdlArgs += "--download-archive", "$AbsoluteDownloadArchivePath"
+					}
+					
+					if ($GalleryDLVerbose) {
+						$gdlArgs += "--verbose"
 					}
 					
 					$gdlArgs += $galleryUrl
