@@ -884,9 +884,10 @@ if ($Function) {
     }
 	Stop-Transcript
     [console]::beep()
-    Pause
+    # Pause
 ##########################################################################
 } else {
+    # while ($true -and -not $Function) {
     while ($true) {
         Show-Menu
         $choice = Read-Host "Please select an option"
@@ -906,7 +907,7 @@ if ($Function) {
         }
 		Stop-Transcript
         [console]::beep()
-        Pause
+        # Pause
     }
 }
 #endregion

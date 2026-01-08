@@ -938,7 +938,7 @@ if ($Function) {
     }
 	Stop-Transcript
     [console]::beep()
-    Pause
+    # Pause
 ##########################################################################
 } else {
     while ($true) {
@@ -961,7 +961,7 @@ if ($Function) {
         }
 		Stop-Transcript
         [console]::beep()
-        Pause
+        # Pause
     }
 }
 #endregion
