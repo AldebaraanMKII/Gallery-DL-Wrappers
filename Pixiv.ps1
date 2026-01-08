@@ -540,6 +540,7 @@ function Download-Post {
 								$dateFormat = $match.Groups[1].Value
 								$formattedDate = (Get-Date $post.date).ToString($dateFormat)
 								$gdlFilenameFormat = $gdlFilenameFormat -replace $match.Value, $formattedDate
+							} # Closing brace for if ($match.Success)
 						} elseif ($prop.Name -eq 'title') {
 							$placeholder = "%title%" # truncate title to max length 
 							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) {
@@ -573,6 +574,7 @@ function Download-Post {
 								$dateFormat = $match.Groups[1].Value
 								$formattedDate = (Get-Date $post.date).ToString($dateFormat)
 								$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $match.Value, $formattedDate
+							} # Closing brace for if ($match.Success)
 						} elseif ($prop.Name -eq 'title') {
 							$placeholder = "%title%" # truncate title to max length 
 							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) {
