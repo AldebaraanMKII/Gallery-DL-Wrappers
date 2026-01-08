@@ -898,9 +898,9 @@ function Mark-DuplicateGalleries {
 function Show-Menu {
     # Clear-Host
     Write-Host "`n============== Gallery-DL ExHentai Manager ==============" -ForegroundColor Green
-	Write-Color "1. ", "Fetch Post Metadata" -Color Green, Green
-	Write-Color "2. ", "Import Post Info to DB" -Color Green, Green
-	Write-Color "3. ", "Download Posts by SQL Query" -Color Green, Green
+	Write-Color "1. ", "Fetch Gallery Metadata" -Color Green, Green
+	Write-Color "2. ", "Import Gallery Info to DB" -Color Green, Green
+	Write-Color "3. ", "Download Galleries by SQL Query" -Color Green, Green
 	Write-Color "4. ", "Search Database by SQL Query" -Color Green, Green
 	Write-Color "5. ", "Mark Favorites" -Color Green, Green
 	Write-Color "6. ", "Mark Duplicates" -Color Green, Green
@@ -941,7 +941,7 @@ if ($Function) {
     # Pause
 ##########################################################################
 } else {
-    while ($true) {
+    while ($true -and -not $Function) {
         Show-Menu
         $choice = Read-Host "Please select an option"
 

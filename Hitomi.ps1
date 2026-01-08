@@ -852,7 +852,7 @@ if ($Function) {
     # Pause
 ##########################################################################
 } else {
-    while ($true) {
+    while ($true -and -not $Function) {
         Show-Menu
         $choice = Read-Host "Please select an option"
 
