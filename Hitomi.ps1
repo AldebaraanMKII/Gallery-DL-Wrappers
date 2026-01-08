@@ -557,7 +557,7 @@ function Download-Gallery {
 						Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 					}
 					else {
-						Write-Host "Skipping ComicInfo.xml creation and database update for $galleryTitle due to previous errors." -ForegroundColor Yellow
+						Write-Host "Skipping $galleryTitle due to previous errors." -ForegroundColor Yellow
 					}
 				}
 				catch {
