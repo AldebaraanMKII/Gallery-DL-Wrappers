@@ -275,7 +275,7 @@ function Invoke-PostDL {
                         # Check cooldown
                         $timeSinceLastFetch = (New-TimeSpan -Start $date -End (Get-Date)).TotalSeconds
                         if ($timeSinceLastFetch -lt $GalleryDLMetadataCooldownSeconds) {
-                            Write-Host "Skipping $Label. Last fetch was $($timeSinceLastFetch) seconds ago, which is less than the $GalleryDLMetadataCooldownSeconds second cooldown." -ForegroundColor Yellow
+                            Write-Host "`nSkipping $Label. Last fetch was $($timeSinceLastFetch) seconds ago, which is less than the $GalleryDLMetadataCooldownSeconds second cooldown." -ForegroundColor Yellow
                             continue    #go to next item
                         }
                     }
@@ -285,7 +285,6 @@ function Invoke-PostDL {
                 }
             }
 ##########################################################################
-			
 			Write-Host "`nProcessing: $Label" -ForegroundColor Blue
             $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.pixiv.cookies=`"$AbsoluteCookiePath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' "
             if ($CreateMetadataJson) {

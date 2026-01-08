@@ -283,10 +283,11 @@ function Invoke-GalleryDL {
                 # Check if enough time has passed since last fetch
                 $timeSinceLastFetch = (New-TimeSpan -Start $date -End (Get-Date)).TotalSeconds
                 if ($timeSinceLastFetch -lt $GalleryDLMetadataCooldownSeconds) {
-                    Write-Host "Skipping $Label ($URL). Last fetch was $($timeSinceLastFetch) seconds ago, which is less than the $($GalleryDLMetadataCooldownSeconds) second cooldown." -ForegroundColor Yellow
+                    Write-Host "`nSkipping $Label ($URL). Last fetch was $($timeSinceLastFetch) seconds ago, which is less than the $($GalleryDLMetadataCooldownSeconds) second cooldown." -ForegroundColor Yellow
                     continue # Skip to the next item in the UrlList
                 }
             }
+            Write-Host "`nFetching $Label ($($URL))..." -ForegroundColor Cyan
 ##########################################################################
             $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' "
             if ($CreateMetadataJson) {
@@ -300,7 +301,7 @@ function Invoke-GalleryDL {
             }
             $command += "--no-download --range 0 `"$URL`""
 			
-            Write-Host "`nExecuting command: $command" -ForegroundColor Blue
+            Write-Host "Executing command: $command" -ForegroundColor Blue
             $currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
             # Invoke-Expression -Command $command *>&1
             Invoke-Expression -Command $command
