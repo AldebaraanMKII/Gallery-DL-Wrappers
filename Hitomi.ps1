@@ -270,7 +270,7 @@ function Invoke-GalleryDL {
             $Label = $item[0] -replace "'", ""
             $URL = $item[1]
             # Use the global $DownloadPath from (config) Hitomi.ps1
-
+##########################################################################
             $lastFetchDateQuery = "SELECT last_fetch_date FROM URL WHERE url = '$URL'"
             $lastFetchDate = (Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $lastFetchDateQuery).last_fetch_date
 
@@ -287,7 +287,7 @@ function Invoke-GalleryDL {
                     continue # Skip to the next item in the UrlList
                 }
             }
-			
+##########################################################################
             $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' "
             if ($CreateMetadataJson) {
                 # $command += "--write-info-json "
@@ -298,18 +298,21 @@ function Invoke-GalleryDL {
             $command += "--no-download --range 0 `"$URL`""
 			
             Write-Host "`nExecuting command: $command" -ForegroundColor Blue
+            $currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
             # Invoke-Expression -Command $command *>&1
             Invoke-Expression -Command $command
+##########################################################################
             $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
-            # $result = 'success'
             if ($result -eq 'success') {
-                $currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
                 $updateQuery = "INSERT OR REPLACE INTO URL (url, last_fetch_date) VALUES ('$URL', '$currentDate');"
                 Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 				
 				$stopwatch_main.Stop()
 				Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
-            }
+##########################################################################
+            } else {
+				Write-Host "Gallery-DL error: $($result)." -ForegroundColor Red
+			}
         }
 		$stopwatch_main.Stop()
 		Write-Host "`nFinished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green

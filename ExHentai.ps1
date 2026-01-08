@@ -339,6 +339,7 @@ function Invoke-GalleryDL {
         foreach ($item in $UrlList) {
             $Label = $item[0] -replace "'", ""
             $URL = $item[1]
+			$OriginalURL = $URL	#fix for URL being modified if a json exists in metadata folder
             # Use the global $DownloadPath from (config) ExHentai.ps1
 
             $lastFetchDateQuery = "SELECT last_fetch_date FROM URL WHERE url = '$URL'"
@@ -391,17 +392,17 @@ function Invoke-GalleryDL {
             $command += "--no-download --range 0 `"$URL`""
 			
             Write-Host "`nExecuting command: $command" -ForegroundColor Blue
+            $currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
             # Invoke-Expression -Command $command *>&1
             Invoke-Expression -Command $command
             $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
-            # $result = 'success'
+##########################################################################
             if ($result -eq 'success') {
-                $currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
-                $updateQuery = "INSERT OR REPLACE INTO URL (url, last_fetch_date) VALUES ('$URL', '$currentDate');"
-                Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery		
-				$stopwatch_main.Stop()
-				Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
-            }
+                $updateQuery = "INSERT OR REPLACE INTO URL (url, last_fetch_date) VALUES ('$OriginalURL', '$currentDate');"
+                Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
+            } else {
+				Write-Host "Gallery-DL error: $($result)." -ForegroundColor Red
+			}
         }
 		$stopwatch_main.Stop()
 		Write-Host "`nFinished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green

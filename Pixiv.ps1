@@ -285,7 +285,6 @@ function Invoke-PostDL {
                 }
             }
 ##########################################################################
-			$currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
 			
 			Write-Host "`nProcessing: $Label" -ForegroundColor Blue
             $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.pixiv.cookies=`"$AbsoluteCookiePath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' "
@@ -299,11 +298,10 @@ function Invoke-PostDL {
             $command += "--no-download `"$URL`""
 			
 			Write-Host "Executing command: $command" -ForegroundColor Blue
-			
+			$currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
             # Invoke-Expression -Command $command *>&1
             Invoke-Expression -Command $command
             $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
-            # $result = 'success'
 ##########################################################################
             if ($result -eq 'success') {
                 # now update profile_image if needed
@@ -361,7 +359,10 @@ function Invoke-PostDL {
                 Write-Host "Marking as deleted due to 404 error: $username (ID: $user_id)" -ForegroundColor Yellow
                 $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, last_fetch_date, deleted) VALUES ($user_id, '$username', '$currentDate', 1);"
                 Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
-            }
+##########################################################################
+            } else {
+				Write-Host "Gallery-DL error: $($result)." -ForegroundColor Red
+			}
         }
 		$stopwatch_main.Stop()
 		Write-Host "`nFinished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
