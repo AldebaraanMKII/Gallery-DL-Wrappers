@@ -815,7 +815,8 @@ function Mark-DuplicateGalleries {
     }
 }
 ##########################################################################
-function Rename-HitomiItems {
+function Rename-HitomiItems
+{
     <#
     .SYNOPSIS
         Renames gallery folders and files based on metadata from the database.
@@ -830,17 +831,33 @@ function Rename-HitomiItems {
 
         foreach ($renameDir in $RenameDirectories) {
             Write-Host "Scanning directory for renaming: $renameDir" -ForegroundColor Blue
-            $galleryFolders = Get-ChildItem -Path $renameDir -Directory
+            $infoFiles = Get-ChildItem -Path $renameDir -Filter "*.json" -Recurse | Where-Object { $_.Name -ne "details.json" }
 
-            foreach ($folder in $galleryFolders) {
-                try {
-                    $infoFile = Get-ChildItem -Path $folder.FullName -Filter "*.json" -Recurse | Where-Object { $_.Name -ne "details.json" } | Select-Object -First 1
+            if ($infoFiles.Count -eq 0) {
+                Write-Host "No metadata files found in $renameDir" -ForegroundColor Yellow
+                continue
+            }
 
-                    if (-not $infoFile) {
-                        Write-Host "Warning: No metadata .json file found in '$($folder.FullName)'. Skipping." -ForegroundColor Yellow
-                        continue
+            $galleryData = @{}
+            foreach($infoFile in $infoFiles) {
+                $contentFolder = $infoFile.Directory
+                $galleryFolder = if ($TachiyomiCompatibility -and $contentFolder.Name -eq "Chapter") {
+                    $contentFolder.Parent
+                } else {
+                    $contentFolder
+                }
+                if (-not $galleryData.ContainsKey($galleryFolder.FullName)) {
+                    $galleryData[$galleryFolder.FullName] = @{
+                        Folder = $galleryFolder
+                        InfoFile = $infoFile
                     }
+                }
+            }
 
+            foreach ($item in $galleryData.Values) {
+                $folder = $item.Folder
+                $infoFile = $item.InfoFile
+                try {
                     $jsonContent = Get-Content -Path $infoFile.FullName | ConvertFrom-Json
                     $galleryId = $jsonContent.gallery_id
 
@@ -965,6 +982,8 @@ function Rename-HitomiItems {
 
 
                             if ([string]::IsNullOrWhiteSpace($pageInfo)) {
+                                # If it's the metadata file, we handle it later
+                                if ($file.FullName -eq $infoFile.FullName) { continue }
                                 Write-Host "Could not extract page number from $($file.Name). Skipping." -ForegroundColor Yellow
                                 continue
                             }
@@ -975,7 +994,7 @@ function Rename-HitomiItems {
                             
                             $newFilePath = Join-Path -Path $contentFolder -ChildPath $newFilename
                             if($file.FullName -ne $newFilePath){
-                                Rename-Item -Path $file.FullName -NewName $newFilename
+                                Rename-Item -Path $file.FullName -NewName $newFilename -ErrorAction Stop
                                 Write-Host "Renamed file to $newFilename" -ForegroundColor Green
                             }
                         }
@@ -984,14 +1003,15 @@ function Rename-HitomiItems {
                     # Rename metadata file
                     $newMetadataPath = Join-Path -Path (Split-Path $infoFile.FullName -Parent) -ChildPath $metadataFilename
                     if($infoFile.FullName -ne $newMetadataPath) {
-                        Rename-Item -Path $infoFile.FullName -NewName $metadataFilename
+                        Rename-Item -Path $infoFile.FullName -NewName $metadataFilename -ErrorAction Stop
                         Write-Host "Renamed metadata file to $metadataFilename" -ForegroundColor Green
                     }
 
 
                     # Rename main gallery folder
                     if ($folder.FullName -ne $newGalleryMainFolder) {
-                        Rename-Item -Path $folder.FullName -NewName $sanitizedDirectoryName
+                        # Move-Item is more robust for renaming across different parent directories
+                        Move-Item -Path $folder.FullName -Destination $newGalleryMainFolder -ErrorAction Stop
                         Write-Host "Renamed directory to $sanitizedDirectoryName" -ForegroundColor Green
                     }
 
