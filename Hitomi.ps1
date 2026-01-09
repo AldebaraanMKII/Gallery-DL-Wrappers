@@ -831,7 +831,7 @@ function Rename-HitomiItems
 
         foreach ($renameDir in $RenameDirectories) {
             Write-Host "Scanning directory for renaming: $renameDir" -ForegroundColor Blue
-            $infoFiles = Get-ChildItem -Path $renameDir -Filter "*.json" -Recurse | Where-Object { $_.Name -ne "details.json" }
+            $infoFiles = Get-ChildItem -LiteralPath $renameDir -Filter "*.json" -Recurse | Where-Object { $_.Name -ne "details.json" }
 
             if ($infoFiles.Count -eq 0) {
                 Write-Host "No metadata files found in $renameDir" -ForegroundColor Yellow
@@ -858,7 +858,7 @@ function Rename-HitomiItems
                 $folder = $item.Folder
                 $infoFile = $item.InfoFile
                 try {
-                    $jsonContent = Get-Content -Path $infoFile.FullName | ConvertFrom-Json
+                    $jsonContent = Get-Content -LiteralPath $infoFile.FullName | ConvertFrom-Json
                     $galleryId = $jsonContent.gallery_id
 
                     if (-not $galleryId) {
@@ -969,10 +969,10 @@ function Rename-HitomiItems
                     #endregion
                     
                     $contentFolder = if ($TachiyomiCompatibility) { Join-Path -Path $folder.FullName -ChildPath "Chapter" } else { $folder.FullName }
-                    if (! (Test-Path -Path $contentFolder)) {
+                    if (! (Test-Path -LiteralPath $contentFolder)) {
                         Write-Host "Warning: Content folder '$contentFolder' not found. Skipping file rename." -ForegroundColor Yellow
                     } else {
-                        $filesToRename = Get-ChildItem -Path $contentFolder -File
+                        $filesToRename = Get-ChildItem -LiteralPath $contentFolder -File
                         foreach ($file in $filesToRename) {
                             $pageNumberMatch = [regex]::Match($file.Name, '(\(\d+ of \d+\))|(-\d{3,})')
                             $pageInfo = $pageNumberMatch.Groups[1].Value
@@ -994,7 +994,7 @@ function Rename-HitomiItems
                             
                             $newFilePath = Join-Path -Path $contentFolder -ChildPath $newFilename
                             if($file.FullName -ne $newFilePath){
-                                Rename-Item -Path $file.FullName -NewName $newFilename -ErrorAction Stop
+                                Rename-Item -LiteralPath $file.FullName -NewName $newFilename -ErrorAction Stop
                                 Write-Host "Renamed file to $newFilename" -ForegroundColor Green
                             }
                         }
@@ -1003,7 +1003,7 @@ function Rename-HitomiItems
                     # Rename metadata file
                     $newMetadataPath = Join-Path -Path (Split-Path $infoFile.FullName -Parent) -ChildPath $metadataFilename
                     if($infoFile.FullName -ne $newMetadataPath) {
-                        Rename-Item -Path $infoFile.FullName -NewName $metadataFilename -ErrorAction Stop
+                        Rename-Item -LiteralPath $infoFile.FullName -NewName $metadataFilename -ErrorAction Stop
                         Write-Host "Renamed metadata file to $metadataFilename" -ForegroundColor Green
                     }
 
@@ -1011,7 +1011,7 @@ function Rename-HitomiItems
                     # Rename main gallery folder
                     if ($folder.FullName -ne $newGalleryMainFolder) {
                         # Move-Item is more robust for renaming across different parent directories
-                        Move-Item -Path $folder.FullName -Destination $newGalleryMainFolder -ErrorAction Stop
+                        Move-Item -LiteralPath $folder.FullName -Destination $newGalleryMainFolder -ErrorAction Stop
                         Write-Host "Renamed directory to $sanitizedDirectoryName" -ForegroundColor Green
                     }
 
