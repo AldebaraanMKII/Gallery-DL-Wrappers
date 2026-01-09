@@ -912,8 +912,8 @@ function Rename-HitomiItems
                     $regex = "[$([regex]::Escape($allInvalidChars))]"
                     $sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
                     
-                    $newGalleryMainFolder = Join-Path -Path (Split-Path $folder.FullName -Parent) -ChildPath $sanitizedDirectoryName
-                    
+                    $newGalleryLeafName = ($sanitizedDirectoryName -split '/')[-1]
+
                     $baseFilename = $FilenameVariable
                     $baseFilename = $baseFilename -replace '%Group_else_Artist%', $groupOrArtistValue
                     foreach ($prop in $gallery.PSObject.Properties) {
@@ -932,7 +932,7 @@ function Rename-HitomiItems
 								$prop.Value 
 							} 
 							$baseFilename = $baseFilename -replace $placeholder, $truncatedTitle 	
-						} else {
+						} elseif ($prop.Name -ne 'count' -and $prop.Name -ne 'num') {
 							$placeholder = "%$($prop.Name)%"
 							$baseFilename = $baseFilename -replace $placeholder, $prop.Value
 						}
@@ -972,7 +972,7 @@ function Rename-HitomiItems
                     if (! (Test-Path -LiteralPath $contentFolder)) {
                         Write-Host "Warning: Content folder '$contentFolder' not found. Skipping file rename." -ForegroundColor Yellow
                     } else {
-                        $filesToRename = Get-ChildItem -LiteralPath $contentFolder -File
+                        $filesToRename = Get-ChildItem -LiteralPath $contentFolder -File | Where-Object { $_.Extension -notin @('.xml', '.json') }
                         foreach ($file in $filesToRename) {
                             $pageNumberMatch = [regex]::Match($file.Name, '(\(\d+ of \d+\))|(-\d{3,})')
                             $pageInfo = $pageNumberMatch.Groups[1].Value
@@ -980,17 +980,17 @@ function Rename-HitomiItems
                                 $pageInfo = $pageNumberMatch.Groups[2].Value
                             }
 
-
                             if ([string]::IsNullOrWhiteSpace($pageInfo)) {
-                                # If it's the metadata file, we handle it later
-                                if ($file.FullName -eq $infoFile.FullName) { continue }
                                 Write-Host "Could not extract page number from $($file.Name). Skipping." -ForegroundColor Yellow
                                 continue
                             }
                             
-                            $newFilename = $baseFilename -replace '\(%num% of %count%\)', $pageInfo
-                            $newFilename = $newFilename -replace '%num%', ($pageInfo -replace '[-()]','').Trim()
-                            $newFilename = $newFilename -replace '%extension%', $file.Extension.TrimStart('.')
+                            $numOnly = ($pageInfo -replace '[^0-9]',' ').Trim().Split(' ')[0]
+
+                            $newFilename = $baseFilename
+                            $newFilename = $newFilename.Replace("%num%", $numOnly)
+                            $newFilename = $newFilename.Replace("%count%", $gallery.count)
+                            $newFilename = $newFilename.Replace("%extension%", $file.Extension.TrimStart('.'))
                             
                             $newFilePath = Join-Path -Path $contentFolder -ChildPath $newFilename
                             if($file.FullName -ne $newFilePath){
@@ -1007,12 +1007,10 @@ function Rename-HitomiItems
                         Write-Host "Renamed metadata file to $metadataFilename" -ForegroundColor Green
                     }
 
-
                     # Rename main gallery folder
-                    if ($folder.FullName -ne $newGalleryMainFolder) {
-                        # Move-Item is more robust for renaming across different parent directories
-                        Move-Item -LiteralPath $folder.FullName -Destination $newGalleryMainFolder -ErrorAction Stop
-                        Write-Host "Renamed directory to $sanitizedDirectoryName" -ForegroundColor Green
+                    if ($folder.Name -ne $newGalleryLeafName) {
+                        Rename-Item -LiteralPath $folder.FullName -NewName $newGalleryLeafName -ErrorAction Stop
+                        Write-Host "Renamed directory to $newGalleryLeafName" -ForegroundColor Green
                     }
 
                 } catch {
