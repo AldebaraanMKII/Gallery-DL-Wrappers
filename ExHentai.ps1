@@ -11,7 +11,7 @@ param (
 Create-Database-If-It-Doesnt-Exist -DatabasePath $DatabasePath -Site "ExHentai"
 
 if (-not (Test-Path -Path $DownloadPath)) {
-	New-Item -ItemType File -Path $DownloadPath -Force | Out-Null
+	New-Item -ItemType Directory -Path $DownloadPath -Force | Out-Null
 }
 # if (-not (Test-Path -Path $CookieFilePath)) {
 	# New-Item -ItemType File -Path $CookieFilePath -Force | Out-Null
@@ -375,7 +375,7 @@ function Invoke-GalleryDL {
 					}
 					if ($null -ne $minGid) {
 						$URL += "&next=$minGid"
-						Write-Host "`nResuming from gallery ID: $minGid" -ForegroundColor Green
+						Write-Host "Resuming from gallery ID: $minGid" -ForegroundColor Green
 					}
 				}
 			#if directory doesn't exist, create it
@@ -450,11 +450,11 @@ function Import-GalleryInfo {
 ##########################################################################
                 }
                 if ($MetadataDeletion) {
-					Remove-Item -Path $MetadataBaseDir -Recurse -Force
+					Remove-Item -Path $MetadataBaseDir -Recurse -Force | Out-Null
                     # Write-Host "Removed processed directory: $MetadataDir" -ForegroundColor Green
                 }
             } else {
-                Remove-Item -Path $MetadataBaseDir -Recurse -Force
+                Remove-Item -Path $MetadataBaseDir -Recurse -Force | Out-Null
                 Write-Host "No label-specific subdirectories found in $MetadataBaseDir. Skipping metadata import." -ForegroundColor Yellow
             }
 ##########################################################################

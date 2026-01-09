@@ -24,7 +24,7 @@ param (
 Create-Database-If-It-Doesnt-Exist -DatabasePath $DatabasePath -Site "Pixiv"
 
 if (-not (Test-Path -Path $DownloadPath)) {
-	New-Item -ItemType File -Path $DownloadPath -Force | Out-Null
+	New-Item -ItemType Directory -Path $DownloadPath -Force | Out-Null
 }
 if (-not (Test-Path -Path $CacheFilePath)) {
 	New-Item -ItemType File -Path $CacheFilePath -Force | Out-Null
@@ -284,6 +284,12 @@ function Invoke-PostDL {
                     continue    #go to next item
                 }
             }
+			
+			#creates metadata folder
+			$MetadataArchiveFolder = Join-Path $AbsoluteDownloadPath "MetadataTemp\$Label"
+			if (-not (Test-Path -Path $MetadataArchiveFolder)) {
+				New-Item -Path $MetadataArchiveFolder -ItemType Directory -Force | Out-Null
+			}
 ##########################################################################
 			Write-Host "`nProcessing: $Label" -ForegroundColor Blue
             $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.pixiv.cookies=`"$AbsoluteCookiePath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' "
@@ -402,7 +408,7 @@ function Import-PostInfo {
 						if ($MetadataArchive) {
 							Archive-Metadata-Files -MetadataDirectory $MetadataDir -DirectoryLabel $DirectoryLabel -CurrentDate $CurrentDate
 						}
-						Add-Metadata-To-Database -MetadataDirectory $MetadataDir -AbsoluteDatabasePath $AbsoluteDatabasePath -DirectoryLabel $DirectoryLabel
+						Add-Metadata-To-Database -MetadataDirectory $MetadataDir -DatabasePath $AbsoluteDatabasePath -DirectoryLabel $DirectoryLabel
 						
 					} else {
 						Write-Host "No .json files were found to process in $MetadataDir." -ForegroundColor Yellow
@@ -410,10 +416,10 @@ function Import-PostInfo {
 ##########################################################################
 				}
 				if ($MetadataDeletion) {
-					Remove-Item -Path $MetadataBaseDir -Recurse -Force
+					Remove-Item -Path $MetadataBaseDir -Recurse -Force | Out-Null
 				}
 			} else {
-                Remove-Item -Path $MetadataBaseDir -Recurse -Force
+                Remove-Item -Path $MetadataBaseDir -Recurse -Force | Out-Null
                 Write-Host "No subdirectories found in $MetadataBaseDir. Skipping metadata import." -ForegroundColor Yellow
             }
 ##########################################################################
