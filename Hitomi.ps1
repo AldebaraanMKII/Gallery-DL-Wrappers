@@ -1008,12 +1008,27 @@ function Rename-HitomiItems
                     # Rename/Move main gallery folder
                     $newGalleryPath = Join-Path -Path $renameDir -ChildPath $sanitizedDirectoryName
                     if ($folder.FullName -ne $newGalleryPath) {
+                        $oldParentFolder = $folder.Parent
+
                         $parentDir = Split-Path -Path $newGalleryPath -Parent
                         if (-not (Test-Path -LiteralPath $parentDir)) {
                             New-Item -ItemType Directory -Path $parentDir -Force | Out-Null
                         }
                         Move-Item -LiteralPath $folder.FullName -Destination $newGalleryPath -Force
                         Write-Host "Moved/Renamed directory to $newGalleryPath" -ForegroundColor Green
+                        
+                        # Clean up empty parent directories.
+                        $currentFolder = $oldParentFolder
+                        while ($currentFolder.Exists -and $currentFolder.FullName.Length -gt $renameDir.Length) {
+                            if ((Get-ChildItem -LiteralPath $currentFolder.FullName -Force).Count -eq 0) {
+                                $pathToDelete = $currentFolder.FullName
+                                $currentFolder = $currentFolder.Parent # Get next parent before deleting
+                                Write-Host "Deleting empty parent directory: $pathToDelete" -ForegroundColor Yellow
+                                Remove-Item -LiteralPath $pathToDelete -Force
+                            } else {
+                                break # Stop if the directory is not empty
+                            }
+                        }
                     }
 
                 } catch {
