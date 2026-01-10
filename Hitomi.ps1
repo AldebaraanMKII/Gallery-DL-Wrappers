@@ -912,8 +912,6 @@ function Rename-HitomiItems
                     $regex = "[$([regex]::Escape($allInvalidChars))]"
                     $sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
                     
-                    $newGalleryLeafName = ($sanitizedDirectoryName -split '/')[-1]
-
                     $baseFilename = $FilenameVariable
                     $baseFilename = $baseFilename -replace '%Group_else_Artist%', $groupOrArtistValue
                     foreach ($prop in $gallery.PSObject.Properties) {
@@ -1007,10 +1005,15 @@ function Rename-HitomiItems
                         Write-Host "Renamed metadata file to $metadataFilename" -ForegroundColor Green
                     }
 
-                    # Rename main gallery folder
-                    if ($folder.Name -ne $newGalleryLeafName) {
-                        Rename-Item -LiteralPath $folder.FullName -NewName $newGalleryLeafName -ErrorAction Stop
-                        Write-Host "Renamed directory to $newGalleryLeafName" -ForegroundColor Green
+                    # Rename/Move main gallery folder
+                    $newGalleryPath = Join-Path -Path $renameDir -ChildPath $sanitizedDirectoryName
+                    if ($folder.FullName -ne $newGalleryPath) {
+                        $parentDir = Split-Path -Path $newGalleryPath -Parent
+                        if (-not (Test-Path -LiteralPath $parentDir)) {
+                            New-Item -ItemType Directory -Path $parentDir -Force | Out-Null
+                        }
+                        Move-Item -LiteralPath $folder.FullName -Destination $newGalleryPath -Force
+                        Write-Host "Moved/Renamed directory to $newGalleryPath" -ForegroundColor Green
                     }
 
                 } catch {
