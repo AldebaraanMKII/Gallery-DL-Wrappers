@@ -263,6 +263,10 @@ function Add-Metadata-To-Database {
 
             $sanitized_title = $jsonContent.title -replace '\[.*?\]', '' -replace '\(.*?\)', '' -replace "'", "''"
             $fixed_TitleJPN = $jsonContent.title_jpn -replace "'", "''"
+			
+            $group_name = ($jsonContent.tags | Where-Object { $_ -like 'group:*' } | ForEach-Object { ($_ -split ':', 2)[1] }) -join ', '
+            $fixed_group_name = $group_name -replace "'", "''"
+			
             $artists = ($jsonContent.tags | Where-Object { $_ -like 'artist:*' } | ForEach-Object { ($_ -split ':', 2)[1] }) -join ', '
             $fixed_artists = $artists -replace "'", "''"
             
@@ -281,6 +285,7 @@ function Add-Metadata-To-Database {
                 title_jpn = $fixed_TitleJPN.Trim()
                 eh_category = $jsonContent.eh_category
                 uploader = $jsonContent.uploader
+                group_name = $fixed_group_name
                 artists = $fixed_artists
                 parody = $fixed_parody
                 characters = $fixed_characters
