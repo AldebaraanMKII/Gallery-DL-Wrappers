@@ -1,11 +1,12 @@
 # Set the date format for the file name
 $date = Get-Date -Format "yyyyMMdd_HHmmss"
 
-# Get all .sqlite3 files in the current directory
-$sqliteFiles = Get-ChildItem -Path . -Filter *.sqlite3
+# Get all .sqlite3 files, excluding those with "-temp" or "Cache" in the name (case-insensitive)
+$sqliteFiles = Get-ChildItem -Path . -Filter *.sqlite3 |
+    Where-Object { $_.Name -notmatch '(?i)(-temp|cache)' }
 
-# $SaveBasePath = "I:\"
-$SaveBasePath = "$PSScriptRoot\Database_Backups"
+$SaveBasePath = "I:\Database_Backups"
+# $SaveBasePath = "$PSScriptRoot\Database_Backups"
 
 if (-not (Test-Path $SaveBasePath)) {
 	New-Item -ItemType Directory -Path $SaveBasePath | Out-Null
