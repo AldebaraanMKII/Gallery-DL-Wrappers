@@ -183,11 +183,11 @@ function Add-Metadata-To-Database {
             $fixed_caption = $jsonContent.caption -replace "'", "''"
             $FixedDirectoryLabel = $DirectoryLabel -replace "'", "''"
             $insertData = @{
-                post_id = $jsonContent.id
+                post_id = [int]$jsonContent.id
                 title = $fixed_Title
                 type = $jsonContent.type
                 user_name = $fixed_user_name
-                user_id = $jsonContent.user.id
+                user_id = [int]$jsonContent.user.id
                 date = $jsonContent.date
             }
             if ($AddTagsToDatabase) {

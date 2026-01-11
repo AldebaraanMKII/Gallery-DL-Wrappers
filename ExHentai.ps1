@@ -275,7 +275,7 @@ function Add-Metadata-To-Database {
             $fixed_tags = ($jsonContent.tags | Where-Object {$_ -notlike 'artist:*' -and $_ -notlike 'language:*' -and $_ -notlike 'parody:*' -and $_ -notlike 'character:*'} | ForEach-Object { Process-ExHentaiTag $_ } | ForEach-Object { $_ -replace "'", "''" }) -join ', '
 			
             $insertData = @{
-                gid = $jsonContent.gid
+                gid = [int]$jsonContent.gid
                 token = $jsonContent.token
                 title = $sanitized_title.Trim()
                 title_jpn = $fixed_TitleJPN.Trim()
@@ -287,10 +287,10 @@ function Add-Metadata-To-Database {
                 post_date = $jsonContent.date
                 language = $jsonContent.language
                 lang = $jsonContent.lang
-                filesize = $jsonContent.filesize
+                filesize = [int]$jsonContent.filesize
                 filecount = [int]$jsonContent.filecount
                 tags = $fixed_tags
-                ai_generated = $ai_generated
+                ai_generated = [int]$ai_generated
                 label = $DirectoryLabel
             }
             $columns = $insertData.Keys -join ', '
