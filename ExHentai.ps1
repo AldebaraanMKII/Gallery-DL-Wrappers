@@ -375,6 +375,7 @@ function Invoke-GalleryDL {
 					}
 					if ($null -ne $minGid) {
 						$URL += "&next=$minGid"
+						$dateFilter = '2000, 1, 1, 0, 0, 0'		#fix bug with date when resuming from gallery ID
 						Write-Host "Resuming from gallery ID: $minGid" -ForegroundColor Green
 					}
 				}
