@@ -188,7 +188,7 @@ function Add-Metadata-To-Database {
                 type = $jsonContent.type
                 user_name = $fixed_user_name
                 user_id = $jsonContent.user.id
-                date = $jsonContent.date
+                post_date = $jsonContent.date
             }
             if ($AddTagsToDatabase) {
                 $insertData.Add('tags', $fixed_tags)
@@ -467,16 +467,16 @@ function Download-Post {
 					Write-Host "`nProcessing post: $postTitle" -ForegroundColor Blue
 ##########################################################################
 					#region Path and Filename Resolution
-					$dbColumns = "post_id", "title", "type", "user_name", "user_id", "date", "tags", "caption", "page_count", "sanity_level", "illust_ai_type", "illust_book_style", "rating"
+					$dbColumns = "post_id", "title", "type", "user_name", "user_id", "post_date", "tags", "caption", "page_count", "sanity_level", "illust_ai_type", "illust_book_style", "rating"
 					
 					# Resolve directory path using PowerShell
 					$psResolvedDirectory = $DirectoryVariable
 					foreach ($prop in $post.PSObject.Properties) {
-						if ($prop.Name -eq 'date') {
+						if ($prop.Name -eq 'post_date') {
 							$match = [regex]::Match($psResolvedDirectory, '%date_([^%]+)%')
 							if ($match.Success) {
 								$dateFormat = $match.Groups[1].Value
-								$formattedDate = (Get-Date $post.date).ToString($dateFormat)
+								$formattedDate = (Get-Date $post.post_date).ToString($dateFormat)
 								$psResolvedDirectory = $psResolvedDirectory -replace $match.Value, $formattedDate
 							}
 						} else {
@@ -489,7 +489,7 @@ function Download-Post {
 					}
 ##########################################################################
 					# Replace %unix_timestamp% with actual value
-					$unixTimestamp = [long]([datetime]::Parse($post.date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+					$unixTimestamp = [long]([datetime]::Parse($post.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
 					$psResolvedDirectory = $psResolvedDirectory -replace '%unix_timestamp%', $unixTimestamp
 	
 					$invalidPathChars = [System.IO.Path]::GetInvalidPathChars()
@@ -503,11 +503,11 @@ function Download-Post {
 						# Resolve chapter folder path using PowerShell
 						$psResolvedChapterFolder = $TachiyomiChapterFolderVariable
 						foreach ($prop in $post.PSObject.Properties) {
-							if ($prop.Name -eq 'date') {
+							if ($prop.Name -eq 'post_date') {
 								$match = [regex]::Match($psResolvedChapterFolder, '%date_([^%]+)%')
 								if ($match.Success) {
 									$dateFormat = $match.Groups[1].Value
-									$formattedDate = (Get-Date $post.date).ToString($dateFormat)
+									$formattedDate = (Get-Date $post.post_date).ToString($dateFormat)
 									$psResolvedChapterFolder = $psResolvedChapterFolder -replace $match.Value, $formattedDate
 								}
 							} elseif ($prop.Name -eq 'title') {
@@ -526,7 +526,7 @@ function Download-Post {
 								}
 							}
 						}
-						$unixTimestamp = [long]([datetime]::Parse($post.date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+						$unixTimestamp = [long]([datetime]::Parse($post.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
 						$psResolvedChapterFolder = $psResolvedChapterFolder -replace '%unix_timestamp%', $unixTimestamp
 	
 						$sanitizedChapterFolderName = $psResolvedChapterFolder -replace $regex, ''
@@ -539,11 +539,11 @@ function Download-Post {
 					# First, resolve all placeholders that can be resolved from the database
 					$gdlFilenameFormat = $FilenameVariable
 					foreach ($prop in $post.PSObject.Properties) {
-						if ($prop.Name -eq 'date') {
+						if ($prop.Name -eq 'post_date') {
 							$match = [regex]::Match($gdlFilenameFormat, '%date_([^%]+)%')
 							if ($match.Success) {
 								$dateFormat = $match.Groups[1].Value
-								$formattedDate = (Get-Date $post.date).ToString($dateFormat)
+								$formattedDate = (Get-Date $post.post_date).ToString($dateFormat)
 								$gdlFilenameFormat = $gdlFilenameFormat -replace $match.Value, $formattedDate
 							} # Closing brace for if ($match.Success)
 						} elseif ($prop.Name -eq 'title') {
@@ -560,7 +560,7 @@ function Download-Post {
 						}
 					}
 					# Replace %unix_timestamp% with actual value
-					$unixTimestamp = [long]([datetime]::Parse($post.date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+					$unixTimestamp = [long]([datetime]::Parse($post.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
 					$gdlFilenameFormat = $gdlFilenameFormat -replace '%unix_timestamp%', $unixTimestamp
 					# Also handle %post_id% alias, as post_id is the actual column name
 					$gdlFilenameFormat = $gdlFilenameFormat -replace '%post_id%', $post.post_id
@@ -577,7 +577,7 @@ function Download-Post {
 							$match = [regex]::Match($gdlMetadataFilenameFormat, '%date_([^%]+)%')
 							if ($match.Success) {
 								$dateFormat = $match.Groups[1].Value
-								$formattedDate = (Get-Date $post.date).ToString($dateFormat)
+								$formattedDate = (Get-Date $post.post_date).ToString($dateFormat)
 								$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $match.Value, $formattedDate
 							} # Closing brace for if ($match.Success)
 						} elseif ($prop.Name -eq 'title') {
@@ -641,7 +641,7 @@ function Download-Post {
 											$match = [regex]::Match($resolvedCaptionTXTFilename, '%date_([^%]+)%')
 											if ($match.Success) {
 												$dateFormat = $match.Groups[1].Value
-												$formattedDate = (Get-Date $post.date).ToString($dateFormat)
+												$formattedDate = (Get-Date $post.post_date).ToString($dateFormat)
 												$resolvedCaptionTXTFilename = $resolvedCaptionTXTFilename -replace $match.Value, $formattedDate
 											}
 										} else {
@@ -815,7 +815,7 @@ function Search-Database {
                     # Write-Host "Title: $($post.title)"
                     # Write-Host "Username: $($post.user_name) (ID: $($post.user_id))"
                     # Write-Host "Type: $($post.type)"
-                    # Write-Host "Post Date: $($post.date)"
+                    # Write-Host "Post Date: $($post.post_date)"
                     # Write-Host "Page Count: $($post.page_count)"
                     # Write-Host "AI Type: $($post.illust_ai_type)"
                     # Write-Host "Rating: $($post.rating)"
@@ -831,7 +831,7 @@ function Search-Database {
 						Write-Color "Caption: ", "$($post.caption)" -Color Green, White
 					}
 					Write-Color "Language: ", "$($post.language)" -Color Green, White
-					Write-Color "Post Date: ", "$($post.date)" -Color Green, White
+					Write-Color "Post Date: ", "$($post.post_date)" -Color Green, White
 					Write-Color "Type: ", "$($post.type)" -Color Green, White
 					Write-Color "Page Count: ", "$($post.page_count)" -Color Green, White
 					# Write-Color "AI: ", "$($post.illust_ai_type)" -Color Green, White
