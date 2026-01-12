@@ -475,7 +475,7 @@ function Download-Post {
 					$galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
 ##########################################################################
 					#tachiyomi folder
-					$galleryChapterFolder = Resolve-Pixiv-Folder-Name -AbsoluteDownloadPath $AbsoluteDownloadPath -sanitizedDirectoryName $sanitizedDirectoryName -SQLObject $post
+					$galleryChapterFolder = Resolve-Pixiv-Folder-Name -BasePath $AbsoluteDownloadPath -sanitizedDirectoryName $sanitizedDirectoryName -SQLObject $post
 					#endregion
 ##########################################################################
 					$gdlArgs = @(
