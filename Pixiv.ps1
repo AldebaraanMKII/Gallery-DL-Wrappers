@@ -447,7 +447,7 @@ function Download-Post {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 
         if (-not ($WhereClause)) {
-			Write-Host "Available columns for query: post_id [int], title [string], type [string], user_name [string], user_id [int], date [string], tags [string], caption [string], page_count [int], sanity_level [int], illust_ai_type [int], illust_book_style [int], rating [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1]" -ForegroundColor Green
+			Write-Host "Available columns for query: post_id [int], title [string], type [string], user_name [string], user_id [int], post_date [string], tags [string], caption [string], page_count [int], sanity_level [int], illust_ai_type [int], illust_book_style [int], rating [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1]" -ForegroundColor Green
 			
             $WhereClause = Read-Host "Enter WHERE clause for download"
         }
@@ -669,7 +669,7 @@ function Search-Database {
     try {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 
-        Write-Host "Available columns for search: post_id [int], title [string], type [string], user_name [string], user_id [int], date [string], tags [string], caption [string], page_count [int], sanity_level [int], illust_ai_type [int], illust_book_style [int], rating [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1]" -ForegroundColor Green
+        Write-Host "Available columns for search: post_id [int], title [string], type [string], user_name [string], user_id [int], post_date [string], tags [string], caption [string], page_count [int], sanity_level [int], illust_ai_type [int], illust_book_style [int], rating [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1]" -ForegroundColor Green
         
         if (!($WhereClause)) {
             $whereClause = Read-Host "Enter WHERE clause to search the database (e.g., user_name = 'some_artist' AND page_count > 10)"

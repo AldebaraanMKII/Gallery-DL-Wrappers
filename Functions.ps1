@@ -534,16 +534,45 @@ function Rename-Items {
 						} else {
 							$newGalleryPath = Join-Path -Path $renameDir -ChildPath $sanitizedDirectoryName
 						}
+##########################################################################
 						if ($folder.FullName -ne $newGalleryPath) {
+##########################################################################
 							$oldParentFolder = $folder.Parent
+							if ($SiteName -eq "Pixiv") {
+								$newParentDir = Split-Path -Path $newGalleryPath -Parent
+		
+								if (-not (Test-Path -LiteralPath $newParentDir)) {
+									New-Item -ItemType Directory -Path $newParentDir -Force | Out-Null
+								}
+								
+								# Move details.json if it exists in the source folder
+								$detailsJsonPath = Join-Path -Path $folder.FullName -ChildPath "details.json"
+								if (Test-Path -LiteralPath $detailsJsonPath) {
+									$newDetailsJsonPath = Join-Path -Path $newParentDir -ChildPath "details.json"
+									Move-Item -LiteralPath $detailsJsonPath -Destination $newDetailsJsonPath -Force
+									Write-Host "Moved details.json to parent folder." -ForegroundColor Green
+								}
 	
-							$parentDir = Split-Path -Path $newGalleryPath -Parent
-							if (-not (Test-Path -LiteralPath $parentDir)) {
-								New-Item -ItemType Directory -Path $parentDir -Force | Out-Null
+								# Move cover.png if it exists in the source folder
+								$coverPngPath = Join-Path -Path $folder.FullName -ChildPath "cover.png"
+								if (Test-Path -LiteralPath $coverPngPath) {
+									$newCoverPngPath = Join-Path -Path $newParentDir -ChildPath "cover.png"
+									Move-Item -LiteralPath $coverPngPath -Destination $newCoverPngPath -Force
+									Write-Host "Moved cover.png to parent folder." -ForegroundColor Green
+								}
+								
+								Move-Item -LiteralPath $folder.FullName -Destination $newGalleryPath -Force
+								Write-Host "Moved/Renamed directory to $newGalleryPath" -ForegroundColor Green
+##########################################################################
+							} else {
+								$parentDir = Split-Path -Path $newGalleryPath -Parent
+								if (-not (Test-Path -LiteralPath $parentDir)) {
+									New-Item -ItemType Directory -Path $parentDir -Force | Out-Null
+								}
+								Move-Item -LiteralPath $folder.FullName -Destination $newGalleryPath -Force
+								Write-Host "Moved/Renamed directory to $newGalleryPath" -ForegroundColor Green
 							}
-							Move-Item -LiteralPath $folder.FullName -Destination $newGalleryPath -Force
-							Write-Host "Moved/Renamed directory to $newGalleryPath" -ForegroundColor Green
-							
+##########################################################################
 							# Clean up empty parent directories.
 							$currentFolder = $oldParentFolder
 							while ($currentFolder.Exists -and $currentFolder.FullName.Length -gt $renameDir.Length) {
@@ -556,6 +585,7 @@ function Rename-Items {
 									break # Stop if the directory is not empty
 								}
 							}
+##########################################################################
 						}
 ##########################################################################
 					} catch {
