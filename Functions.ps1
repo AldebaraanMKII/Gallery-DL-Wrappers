@@ -186,9 +186,9 @@ function Resolve-Directory-Name {
 ##########################################################################
 	foreach ($prop in $SQLObject.PSObject.Properties) {
 		if ($prop.Name -eq 'post_date') {
-			$match = [regex]::Match($psResolvedDirectory, '%post_date_([^%]+)%')
+			$match = [regex]::Match($psResolvedDirectory, '%(post_)?date_([^%]+)%')
 			if ($match.Success) {
-				$dateFormat = $match.Groups[1].Value
+				$dateFormat = $match.Groups[2].Value
 				$formattedDate = (Get-Date $SQLObject.post_date).ToString($dateFormat)
 				$psResolvedDirectory = $psResolvedDirectory -replace $match.Value, $formattedDate
 			}
@@ -234,9 +234,9 @@ function Resolve-Filename {
 #######################################################################
 	foreach ($prop in $SQLObject.PSObject.Properties) {
 		if ($prop.Name -eq 'post_date') {
-			$match = [regex]::Match($baseFilename, '%post_date_([^%]+)%')
+			$match = [regex]::Match($baseFilename, '%(post_)?date_([^%]+)%')
 			if ($match.Success) {
-				$dateFormat = $match.Groups[1].Value
+				$dateFormat = $match.Groups[2].Value
 				$formattedDate = (Get-Date $SQLObject.post_date).ToString($dateFormat)
 				$baseFilename = $baseFilename -replace $match.Value, $formattedDate
 			}
@@ -299,9 +299,9 @@ function Resolve-Metadata-Filename {
 #######################################################################
 	foreach ($prop in $SQLObject.PSObject.Properties) {
 		if ($prop.Name -eq 'post_date') {
-			$match = [regex]::Match($metadataFilename, '%post_date_([^%]+)%')
+			$match = [regex]::Match($metadataFilename, '%(post_)?date_([^%]+)%')
 			if ($match.Success) {
-				$dateFormat = $match.Groups[1].Value
+				$dateFormat = $match.Groups[2].Value
 				$formattedDate = (Get-Date $SQLObject.post_date).ToString($dateFormat)
 				$metadataFilename = $metadataFilename -replace $match.Value, $formattedDate
 			}
@@ -355,9 +355,9 @@ function Resolve-Pixiv-Folder-Name {
 		$psResolvedChapterFolder = $TachiyomiChapterFolderVariable
 		foreach ($prop in $SQLObject.PSObject.Properties) {
 			if ($prop.Name -eq 'post_date') {
-				$match = [regex]::Match($psResolvedChapterFolder, '%date_([^%]+)%')
+				$match = [regex]::Match($psResolvedChapterFolder, '%(post_)?date_([^%]+)%')
 				if ($match.Success) {
-					$dateFormat = $match.Groups[1].Value
+					$dateFormat = $match.Groups[2].Value
 					$formattedDate = (Get-Date $SQLObject.post_date).ToString($dateFormat)
 					$psResolvedChapterFolder = $psResolvedChapterFolder -replace $match.Value, $formattedDate
 				}
