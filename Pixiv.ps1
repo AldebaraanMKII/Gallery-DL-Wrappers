@@ -467,134 +467,15 @@ function Download-Post {
 					Write-Host "`nProcessing post: $postTitle" -ForegroundColor Blue
 ##########################################################################
 					#region Path and Filename Resolution
-					$dbColumns = "post_id", "title", "type", "user_name", "user_id", "post_date", "tags", "caption", "page_count", "sanity_level", "illust_ai_type", "illust_book_style", "rating"
-					
-					# Resolve directory path using PowerShell
-					$psResolvedDirectory = $DirectoryVariable
-					foreach ($prop in $post.PSObject.Properties) {
-						if ($prop.Name -eq 'post_date') {
-							$match = [regex]::Match($psResolvedDirectory, '%date_([^%]+)%')
-							if ($match.Success) {
-								$dateFormat = $match.Groups[1].Value
-								$formattedDate = (Get-Date $post.post_date).ToString($dateFormat)
-								$psResolvedDirectory = $psResolvedDirectory -replace $match.Value, $formattedDate
-							}
-						} else {
-							$placeholder = "%$($prop.Name)%"
-							$psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $prop.Value
-							if ($prop.Name -eq 'post_id') {
-								$psResolvedDirectory = $psResolvedDirectory -replace '%post_id%', $prop.Value
-							}
-						}
-					}
-##########################################################################
-					# Replace %unix_timestamp% with actual value
-					$unixTimestamp = [long]([datetime]::Parse($post.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-					$psResolvedDirectory = $psResolvedDirectory -replace '%unix_timestamp%', $unixTimestamp
-	
-					$invalidPathChars = [System.IO.Path]::GetInvalidPathChars()
-					$invalidFileNameChars = [System.IO.Path]::GetInvalidFileNameChars()
-					$allInvalidChars = ($invalidPathChars + $invalidFileNameChars | Where-Object { $_ -ne '/' -and $_ -ne '\' } | Select-Object -Unique) -join ''
-					$regex = "[$([regex]::Escape($allInvalidChars))]"
-					$sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
+					$sanitizedDirectoryName = Resolve-Directory-Name -SiteName "Pixiv" -SQLObject $post
+					$gdlFilenameFormat = Resolve-Filename -SiteName "Pixiv" -SQLObject $post
+					$gdlMetadataFilenameFormat = Resolve-Metadata-Filename -SiteName "Pixiv" -SQLObject $post
 					
 					$galleryMainFolder = Join-Path -Path $AbsoluteDownloadPath -ChildPath $sanitizedDirectoryName
-					$galleryChapterFolder = if ($TachiyomiCompatibility) { 
-						# Resolve chapter folder path using PowerShell
-						$psResolvedChapterFolder = $TachiyomiChapterFolderVariable
-						foreach ($prop in $post.PSObject.Properties) {
-							if ($prop.Name -eq 'post_date') {
-								$match = [regex]::Match($psResolvedChapterFolder, '%date_([^%]+)%')
-								if ($match.Success) {
-									$dateFormat = $match.Groups[1].Value
-									$formattedDate = (Get-Date $post.post_date).ToString($dateFormat)
-									$psResolvedChapterFolder = $psResolvedChapterFolder -replace $match.Value, $formattedDate
-								}
-							} elseif ($prop.Name -eq 'title') {
-								$placeholder = "%title%" # truncate title to max length 
-								$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) { 
-									$prop.Value.Substring(0, $MaxTitleCharacters) 
-								} else { 
-									$prop.Value 
-								} 
-								$psResolvedChapterFolder = $psResolvedChapterFolder -replace $placeholder, $truncatedTitle 	
-							} else {
-								$placeholder = "%$($prop.Name)%"
-								$psResolvedChapterFolder = $psResolvedChapterFolder -replace $placeholder, $prop.Value
-								if ($prop.Name -eq 'post_id') {
-									$psResolvedChapterFolder = $psResolvedChapterFolder -replace '%post_id%', $prop.Value
-								}
-							}
-						}
-						$unixTimestamp = [long]([datetime]::Parse($post.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-						$psResolvedChapterFolder = $psResolvedChapterFolder -replace '%unix_timestamp%', $unixTimestamp
-	
-						$sanitizedChapterFolderName = $psResolvedChapterFolder -replace $regex, ''
-						Join-Path -Path $galleryMainFolder -ChildPath $sanitizedChapterFolderName
-					} else { 
-						$galleryMainFolder 
-					}
+					$galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
 ##########################################################################
-					# Prepare filename format for gallery-dl
-					# First, resolve all placeholders that can be resolved from the database
-					$gdlFilenameFormat = $FilenameVariable
-					foreach ($prop in $post.PSObject.Properties) {
-						if ($prop.Name -eq 'post_date') {
-							$match = [regex]::Match($gdlFilenameFormat, '%date_([^%]+)%')
-							if ($match.Success) {
-								$dateFormat = $match.Groups[1].Value
-								$formattedDate = (Get-Date $post.post_date).ToString($dateFormat)
-								$gdlFilenameFormat = $gdlFilenameFormat -replace $match.Value, $formattedDate
-							} # Closing brace for if ($match.Success)
-						} elseif ($prop.Name -eq 'title') {
-							$placeholder = "%title%" # truncate title to max length 
-							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) {
-								$prop.Value.Substring(0, $MaxTitleCharacters) 
-							} else { 
-								$prop.Value 
-							} 
-							$gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $truncatedTitle 	
-						} else {
-							$placeholder = "%$($prop.Name)%"
-							$gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $prop.Value
-						}
-					}
-					# Replace %unix_timestamp% with actual value
-					$unixTimestamp = [long]([datetime]::Parse($post.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-					$gdlFilenameFormat = $gdlFilenameFormat -replace '%unix_timestamp%', $unixTimestamp
-					# Also handle %post_id% alias, as post_id is the actual column name
-					$gdlFilenameFormat = $gdlFilenameFormat -replace '%post_id%', $post.post_id
-					# Second, convert any remaining script-specific placeholders to gallery-dl format
-					# This is mainly for numbering placeholders that gallery-dl must handle
-					$gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num:A+1}'
-					# $gdlFilenameFormat = $gdlFilenameFormat -replace '%page_count%', '{page_count}'
-					$gdlFilenameFormat = $gdlFilenameFormat -replace '%page_count%', $post.page_count
-					$gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
-##########################################################################
-					$gdlMetadataFilenameFormat = $MetadataFilenameVariable
-					foreach ($prop in $post.PSObject.Properties) {
-						if ($prop.Name -eq 'date') {
-							$match = [regex]::Match($gdlMetadataFilenameFormat, '%date_([^%]+)%')
-							if ($match.Success) {
-								$dateFormat = $match.Groups[1].Value
-								$formattedDate = (Get-Date $post.post_date).ToString($dateFormat)
-								$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $match.Value, $formattedDate
-							} # Closing brace for if ($match.Success)
-						} elseif ($prop.Name -eq 'title') {
-							$placeholder = "%title%" # truncate title to max length 
-							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) {
-								$prop.Value.Substring(0, $MaxTitleCharacters) 
-							} else { 
-								$prop.Value 
-							} 
-							$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $truncatedTitle 	
-						} else {
-							$placeholder = "%$($prop.Name)%"
-							$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $prop.Value
-						}
-					}
-					$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%post_id%', $post.post_id
-					$gdlMetadataFilenameFormat += ".json"
+					#tachiyomi folder
+					$galleryChapterFolder = Resolve-Pixiv-Folder-Name -AbsoluteDownloadPath $AbsoluteDownloadPath -sanitizedDirectoryName $sanitizedDirectoryName -SQLObject $post
 					#endregion
 ##########################################################################
 					$gdlArgs = @(
@@ -855,6 +736,7 @@ function Search-Database {
         Write-Host "Error: An unexpected error occurred in Search-Database (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
     }
 }
+##########################################################################
 #endregion
 ##########################################################################
 #region Main Menu
@@ -866,6 +748,7 @@ function Show-Menu {
 	Write-Color "3. ", "Download Posts by SQL Query" -Color Green, Green
 	Write-Color "4. ", "Search Database by SQL Query" -Color Green, Green
 	Write-Color "5. ", "Mark Favorites" -Color Green, Green
+	Write-Color "6. ", "Rename Downloaded Posts" -Color Green, Green
 	Write-Color "Q. ", "Quit" -Color Green, Green
     Write-Host "============================================================" -ForegroundColor Green
 }
@@ -895,6 +778,7 @@ if ($Function) {
             }
         }
         'Mark-FavoritePosts' { Mark-FavoritePosts }
+        'Rename-Items' { Rename-Items -SiteName "Pixiv" }
         default { Write-Host "Invalid function name: $Function" -ForegroundColor Red }
     }
 	Stop-Transcript
@@ -917,6 +801,7 @@ if ($Function) {
             }
             '4' { Search-Database }
             '5' { Mark-FavoritePosts }
+            '6' { Rename-Items -SiteName "Pixiv" }
             'q' { return }
         }
 		Stop-Transcript

@@ -64,11 +64,11 @@ function New-ComicInfoXml {
             $summaryLines += "Characters: $($Gallery.characters)"
         }
         $summaryLines += "Type: $($Gallery.type)"
-        $summaryLines += "Pages: $($Gallery.count)"
+        $summaryLines += "Pages: $($Gallery.page_count)"
         $summaryLines += "Language: $($Gallery.language)"
         $root.AppendChild($xml.CreateElement("Summary")).InnerText = $summaryLines -join "`n"
-        $root.AppendChild($xml.CreateElement("Writer")).InnerText = $Gallery.artist
-        $root.AppendChild($xml.CreateElement("Penciller")).InnerText = $Gallery.artist
+        $root.AppendChild($xml.CreateElement("Writer")).InnerText = $Gallery.artists
+        $root.AppendChild($xml.CreateElement("Penciller")).InnerText = $Gallery.artists
         $root.AppendChild($xml.CreateElement("Translator")).InnerText = $Gallery.language
         $root.AppendChild($xml.CreateElement("Genre")).InnerText = $Gallery.tags
         $root.AppendChild($xml.CreateElement("Web")).InnerText = "https://hitomi.la/galleries/$($Gallery.gallery_id).html"
@@ -116,7 +116,7 @@ function New-DetailsJson {
             $descriptionLines += "Characters: $($Gallery.characters)"
         }
         $descriptionLines += "Type: $($Gallery.type)"
-        $descriptionLines += "Pages: $($Gallery.count)"
+        $descriptionLines += "Pages: $($Gallery.page_count)"
         $descriptionLines += "Language: $($Gallery.language)"
         $description = $descriptionLines -join "`n"
 
@@ -131,7 +131,7 @@ function New-DetailsJson {
         
         $detailsJsonContent = @{
             title = $Gallery.title
-            artist = $Gallery.artist
+            artist = $Gallery.artists
             description = $description
             genre = $genreArray
             status = "2"
@@ -219,11 +219,11 @@ function Add-Metadata-To-Database {
                 lang = $jsonContent.lang
                 post_date = $jsonContent.date
                 tags = $fixed_tags
-                artist = $fixed_artist
                 group_name = $fixed_group_name
+                artists = $fixed_artist
                 parody = $fixed_parody
                 characters = $fixed_characters
-                count = [int]$jsonContent.count
+                page_count = [int]$jsonContent.count
                 label = $FixedDirectoryLabel
             }
             $columns = $insertData.Keys -join ', '
@@ -398,7 +398,7 @@ function Download-Gallery {
 
 		
         if (-not ($WhereClause)) {
-			Write-Host "Available columns for query: gallery_id [int], title [string], title_jpn [string], type [string], language [string], lang [string], post_date [string], tags [string], artist [string], group_name [string], parody [string], characters [string], count [int], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
+			Write-Host "Available columns for query: gallery_id [int], title [string], title_jpn [string], type [string], language [string], lang [string], post_date [string], tags [string], artists [string], group_name [string], parody [string], characters [string], page_count [int], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
 			
             $WhereClause = Read-Host "Enter WHERE clause for download"
         }
@@ -418,100 +418,12 @@ function Download-Gallery {
 					Write-Host "`nProcessing gallery: $galleryTitle" -ForegroundColor Blue
 	
 					#region Path and Filename Resolution
-					$psResolvedDirectory = $DirectoryVariable
-					$groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($gallery.group_name)) { $gallery.group_name } else { $gallery.artist }
-					$psResolvedDirectory = $psResolvedDirectory -replace '%Group_else_Artist%', $groupOrArtistValue
-##########################################################################
-					foreach ($prop in $gallery.PSObject.Properties) {
-						if ($prop.Name -eq 'post_date') {
-							$match = [regex]::Match($psResolvedDirectory, '%post_date_([^%]+)%')
-							if ($match.Success) {
-								$dateFormat = $match.Groups[1].Value
-								$formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
-								$psResolvedDirectory = $psResolvedDirectory -replace $match.Value, $formattedDate
-							}
-						} elseif ($prop.Name -eq 'title') {
-							$placeholder = "%title%" # truncate title to max length 
-							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) { 
-								$prop.Value.Substring(0, $MaxTitleCharacters) 
-							} else { 
-								$prop.Value 
-							} 
-							$psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $truncatedTitle 	
-						} else {
-							$placeholder = "%$($prop.Name)%"
-							$psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $prop.Value
-						}
-					}
-##########################################################################
-					$unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-					$psResolvedDirectory = $psResolvedDirectory -replace '%unix_timestamp%', $unixTimestamp
-	
-					$invalidPathChars = [System.IO.Path]::GetInvalidPathChars()
-					$invalidFileNameChars = [System.IO.Path]::GetInvalidFileNameChars()
-					$allInvalidChars = ($invalidPathChars + $invalidFileNameChars | Where-Object { $_ -ne '/' -and $_ -ne '\' } | Select-Object -Unique) -join ''
-					$regex = "[$([regex]::Escape($allInvalidChars))]"
-					$sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
+					$sanitizedDirectoryName = Resolve-Directory-Name -SiteName "Hitomi" -SQLObject $gallery
+					$gdlFilenameFormat = Resolve-Filename -SiteName "Hitomi" -SQLObject $gallery
+					$gdlMetadataFilenameFormat = Resolve-Metadata-Filename -SiteName "Hitomi" -SQLObject $gallery
 					
 					$galleryMainFolder = Join-Path -Path $AbsoluteDownloadPath -ChildPath $sanitizedDirectoryName
 					$galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
-##########################################################################
-					$gdlFilenameFormat = $FilenameVariable
-					$groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($gallery.group_name)) { $gallery.group_name } else { $gallery.artist }
-					$gdlFilenameFormat = $gdlFilenameFormat -replace '%Group_else_Artist%', $groupOrArtistValue
-					foreach ($prop in $gallery.PSObject.Properties) {
-						if ($prop.Name -eq 'post_date') {
-							$match = [regex]::Match($gdlFilenameFormat, '%post_date_([^%]+)%')
-							if ($match.Success) {
-								$dateFormat = $match.Groups[1].Value
-								$formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
-								$gdlFilenameFormat = $gdlFilenameFormat -replace $match.Value, $formattedDate
-							}
-						} elseif ($prop.Name -eq 'title') {
-							$placeholder = "%title%" # truncate title to max length 
-							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) { 
-								$prop.Value.Substring(0, $MaxTitleCharacters) 
-							} else { 
-								$prop.Value 
-							} 
-							$gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $truncatedTitle 	
-						} else {
-							$placeholder = "%$($prop.Name)%"
-							$gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $prop.Value
-						}
-					}
-					$unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-					$gdlFilenameFormat = $gdlFilenameFormat -replace '%unix_timestamp%', $unixTimestamp
-	
-					$gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num}'
-					$gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
-##########################################################################
-					$gdlMetadataFilenameFormat = $MetadataFilenameVariable
-					$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%Group_else_Artist%', $groupOrArtistValue
-					foreach ($prop in $gallery.PSObject.Properties) {
-						if ($prop.Name -eq 'post_date') {
-							$match = [regex]::Match($gdlMetadataFilenameFormat, '%post_date_([^%]+)%')
-							if ($match.Success) {
-								$dateFormat = $match.Groups[1].Value
-								$formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
-								$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $match.Value, $formattedDate
-							}
-						} elseif ($prop.Name -eq 'title') {
-							$placeholder = "%title%" # truncate title to max length 
-							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) { 
-								$prop.Value.Substring(0, $MaxTitleCharacters) 
-							} else { 
-								$prop.Value 
-							} 
-							$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $truncatedTitle 	
-						} else {
-							$placeholder = "%$($prop.Name)%"
-							$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $prop.Value
-						}
-					}
-					$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%id%', $gallery.gallery_id
-					$gdlMetadataFilenameFormat += ".json"
-	
 					#endregion
 ##########################################################################
 					$gdlArgs = @(
@@ -654,7 +566,7 @@ function Search-Database {
     try {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 
-        Write-Host "Available columns for search: gallery_id [int], title [string], title_jpn [string], type [string], language [string], lang [string], post_date [string], tags [string], artist [string], group_name [string], parody [string], characters [string], count [int], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
+        Write-Host "Available columns for search: gallery_id [int], title [string], title_jpn [string], type [string], language [string], lang [string], post_date [string], tags [string], artists [string], group_name [string], parody [string], characters [string], page_count [int], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
         
         if (!($WhereClause)) {
             $WhereClause = Read-Host "Enter WHERE clause to search the database (e.g., language = 'english' AND count > 50)"
@@ -682,7 +594,7 @@ function Search-Database {
 					# if (!$gallery.group -eq $null) {
 						# Write-Host "Group: $($gallery.group)"
 					# }
-                    # Write-Host "Artist(s): $($gallery.artist)"
+                    # Write-Host "Artist(s): $($gallery.artists)"
                     # Write-Host "Tags: $($gallery.tags)"
                     # Write-Host "Language: $($gallery.language)"
                     # Write-Host "Post Date: $($gallery.post_date)"
@@ -694,7 +606,7 @@ function Search-Database {
 					if (![string]::IsNullOrEmpty($gallery.group)) {
 						Write-Color "Group(s): ", "$($gallery.group)" -Color Green, White
 					}
-					Write-Color "Artist(s): ", "$($gallery.artist)" -Color Green, White
+					Write-Color "Artist(s): ", "$($gallery.artists)" -Color Green, White
 					if (![string]::IsNullOrEmpty($gallery.parody)) {
 						Write-Color "Parody: ", "$($gallery.parody)" -Color Green, White
 					}
@@ -815,235 +727,6 @@ function Mark-DuplicateGalleries {
     }
 }
 ##########################################################################
-function Rename-HitomiItems
-{
-    <#
-    .SYNOPSIS
-        Renames gallery folders and files based on metadata from the database.
-    #>
-    try {
-        $stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
-
-        if (-not $RenameDirectories) {
-            Write-Host "Warning: No rename directories specified in config.ps1. Skipping rename operation." -ForegroundColor Yellow
-            return
-        }
-
-        foreach ($renameDir in $RenameDirectories) {
-            Write-Host "Scanning directory for renaming: $renameDir" -ForegroundColor Blue
-            $infoFiles = Get-ChildItem -LiteralPath $renameDir -Filter "*.json" -Recurse | Where-Object { $_.Name -ne "details.json" }
-
-            if ($infoFiles.Count -eq 0) {
-                Write-Host "No metadata files found in $renameDir" -ForegroundColor Yellow
-                continue
-            }
-
-            $galleryData = @{}
-            foreach($infoFile in $infoFiles) {
-                $contentFolder = $infoFile.Directory
-                $galleryFolder = if ($TachiyomiCompatibility -and $contentFolder.Name -eq "Chapter") {
-                    $contentFolder.Parent
-                } else {
-                    $contentFolder
-                }
-                if (-not $galleryData.ContainsKey($galleryFolder.FullName)) {
-                    $galleryData[$galleryFolder.FullName] = @{
-                        Folder = $galleryFolder
-                        InfoFile = $infoFile
-                    }
-                }
-            }
-
-            foreach ($item in $galleryData.Values) {
-                $folder = $item.Folder
-                $infoFile = $item.InfoFile
-                try {
-                    $jsonContent = Get-Content -LiteralPath $infoFile.FullName | ConvertFrom-Json
-                    $galleryId = $jsonContent.gallery_id
-
-                    if (-not $galleryId) {
-                        Write-Host "Warning: .json file in '$($folder.FullName)' does not contain a gallery_id. Skipping." -ForegroundColor Yellow
-                        continue
-                    }
-
-                    $query = "SELECT * FROM Galleries WHERE gallery_id = $galleryId"
-                    $gallery = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $query
-
-                    if (-not $gallery) {
-                        Write-Host "Warning: Gallery with ID $galleryId not found in the database. Skipping." -ForegroundColor Yellow
-                        continue
-                    }
-                    
-                    Write-Host "`nProcessing gallery: $($gallery.title)" -ForegroundColor Blue
-
-                    #region Path and Filename Resolution
-                    $psResolvedDirectory = $DirectoryVariable
-                    $groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($gallery.group_name)) { $gallery.group_name } else { $gallery.artist }
-                    $psResolvedDirectory = $psResolvedDirectory -replace '%Group_else_Artist%', $groupOrArtistValue
-                    
-                    foreach ($prop in $gallery.PSObject.Properties) {
-                        if ($prop.Name -eq 'post_date') {
-                            $match = [regex]::Match($psResolvedDirectory, '%post_date_([^%]+)%')
-                            if ($match.Success) {
-                                $dateFormat = $match.Groups[1].Value
-                                $formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
-                                $psResolvedDirectory = $psResolvedDirectory -replace $match.Value, $formattedDate
-                            }
-                        } elseif ($prop.Name -eq 'title') {
-							$placeholder = "%title%"
-							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) { 
-								$prop.Value.Substring(0, $MaxTitleCharacters) 
-							} else { 
-								$prop.Value 
-							} 
-							$psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $truncatedTitle 	
-						} else {
-							$placeholder = "%$($prop.Name)%"
-							$psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $prop.Value
-						}
-                    }
-                    
-                    $unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-                    $psResolvedDirectory = $psResolvedDirectory -replace '%unix_timestamp%', $unixTimestamp
-    
-                    $invalidPathChars = [System.IO.Path]::GetInvalidPathChars()
-                    $invalidFileNameChars = [System.IO.Path]::GetInvalidFileNameChars()
-                    $allInvalidChars = ($invalidPathChars + $invalidFileNameChars | Where-Object { $_ -ne '/' -and $_ -ne '\' } | Select-Object -Unique) -join ''
-                    $regex = "[$([regex]::Escape($allInvalidChars))]"
-                    $sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
-                    
-                    $baseFilename = $FilenameVariable
-                    $baseFilename = $baseFilename -replace '%Group_else_Artist%', $groupOrArtistValue
-                    foreach ($prop in $gallery.PSObject.Properties) {
-						if ($prop.Name -eq 'post_date') {
-							$match = [regex]::Match($baseFilename, '%post_date_([^%]+)%')
-							if ($match.Success) {
-								$dateFormat = $match.Groups[1].Value
-								$formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
-								$baseFilename = $baseFilename -replace $match.Value, $formattedDate
-							}
-						} elseif ($prop.Name -eq 'title') {
-							$placeholder = "%title%"
-							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) { 
-								$prop.Value.Substring(0, $MaxTitleCharacters) 
-							} else { 
-								$prop.Value 
-							} 
-							$baseFilename = $baseFilename -replace $placeholder, $truncatedTitle 	
-						} elseif ($prop.Name -ne 'count' -and $prop.Name -ne 'num') {
-							$placeholder = "%$($prop.Name)%"
-							$baseFilename = $baseFilename -replace $placeholder, $prop.Value
-						}
-					}
-                    $unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-					$baseFilename = $baseFilename -replace '%unix_timestamp%', $unixTimestamp
-                    $baseFilename = $baseFilename -replace $regex, ''
-
-                    $metadataFilename = $MetadataFilenameVariable
-                    $metadataFilename = $metadataFilename -replace '%Group_else_Artist%', $groupOrArtistValue
-                    foreach ($prop in $gallery.PSObject.Properties) {
-                        if ($prop.Name -eq 'post_date') {
-							$match = [regex]::Match($metadataFilename, '%post_date_([^%]+)%')
-							if ($match.Success) {
-								$dateFormat = $match.Groups[1].Value
-								$formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
-								$metadataFilename = $metadataFilename -replace $match.Value, $formattedDate
-							}
-						} elseif ($prop.Name -eq 'title') {
-							$placeholder = "%title%"
-							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) { 
-								$prop.Value.Substring(0, $MaxTitleCharacters) 
-							} else { 
-								$prop.Value 
-							} 
-							$metadataFilename = $metadataFilename -replace $placeholder, $truncatedTitle 	
-						} else {
-							$placeholder = "%$($prop.Name)%"
-							$metadataFilename = $metadataFilename -replace $placeholder, $prop.Value
-						}
-                    }
-                    $metadataFilename = $metadataFilename -replace '%id%', $gallery.gallery_id
-                    $metadataFilename = ($metadataFilename -replace $regex, '') + ".json"
-                    #endregion
-                    
-                    $contentFolder = if ($TachiyomiCompatibility) { Join-Path -Path $folder.FullName -ChildPath "Chapter" } else { $folder.FullName }
-                    if (! (Test-Path -LiteralPath $contentFolder)) {
-                        Write-Host "Warning: Content folder '$contentFolder' not found. Skipping file rename." -ForegroundColor Yellow
-                    } else {
-                        $filesToRename = Get-ChildItem -LiteralPath $contentFolder -File | Where-Object { $_.Extension -notin @('.xml', '.json') }
-                        foreach ($file in $filesToRename) {
-                            $pageNumberMatch = [regex]::Match($file.Name, '(\(\d+ of \d+\))|(-\d{3,})')
-                            $pageInfo = $pageNumberMatch.Groups[1].Value
-                            if ([string]::IsNullOrWhiteSpace($pageInfo)) {
-                                $pageInfo = $pageNumberMatch.Groups[2].Value
-                            }
-
-                            if ([string]::IsNullOrWhiteSpace($pageInfo)) {
-                                Write-Host "Could not extract page number from $($file.Name). Skipping." -ForegroundColor Yellow
-                                continue
-                            }
-                            
-                            $numOnly = ($pageInfo -replace '[^0-9]',' ').Trim().Split(' ')[0]
-
-                            $newFilename = $baseFilename
-                            $newFilename = $newFilename.Replace("%num%", $numOnly)
-                            $newFilename = $newFilename.Replace("%count%", $gallery.count)
-                            $newFilename = $newFilename.Replace("%extension%", $file.Extension.TrimStart('.'))
-                            
-                            $newFilePath = Join-Path -Path $contentFolder -ChildPath $newFilename
-                            if($file.FullName -ne $newFilePath){
-                                Rename-Item -LiteralPath $file.FullName -NewName $newFilename -ErrorAction Stop
-                                Write-Host "Renamed file to $newFilename" -ForegroundColor Green
-                            }
-                        }
-                    }
-
-                    # Rename metadata file
-                    $newMetadataPath = Join-Path -Path (Split-Path $infoFile.FullName -Parent) -ChildPath $metadataFilename
-                    if($infoFile.FullName -ne $newMetadataPath) {
-                        Rename-Item -LiteralPath $infoFile.FullName -NewName $metadataFilename -ErrorAction Stop
-                        Write-Host "Renamed metadata file to $metadataFilename" -ForegroundColor Green
-                    }
-
-                    # Rename/Move main gallery folder
-                    $newGalleryPath = Join-Path -Path $renameDir -ChildPath $sanitizedDirectoryName
-                    if ($folder.FullName -ne $newGalleryPath) {
-                        $oldParentFolder = $folder.Parent
-
-                        $parentDir = Split-Path -Path $newGalleryPath -Parent
-                        if (-not (Test-Path -LiteralPath $parentDir)) {
-                            New-Item -ItemType Directory -Path $parentDir -Force | Out-Null
-                        }
-                        Move-Item -LiteralPath $folder.FullName -Destination $newGalleryPath -Force
-                        Write-Host "Moved/Renamed directory to $newGalleryPath" -ForegroundColor Green
-                        
-                        # Clean up empty parent directories.
-                        $currentFolder = $oldParentFolder
-                        while ($currentFolder.Exists -and $currentFolder.FullName.Length -gt $renameDir.Length) {
-                            if ((Get-ChildItem -LiteralPath $currentFolder.FullName -Force).Count -eq 0) {
-                                $pathToDelete = $currentFolder.FullName
-                                $currentFolder = $currentFolder.Parent # Get next parent before deleting
-                                Write-Host "Deleting empty parent directory: $pathToDelete" -ForegroundColor Yellow
-                                Remove-Item -LiteralPath $pathToDelete -Force
-                            } else {
-                                break # Stop if the directory is not empty
-                            }
-                        }
-                    }
-
-                } catch {
-                    Write-Host "Error: An error occurred while processing folder '$($folder.FullName)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
-                }
-            }
-        }
-
-        $stopwatch_main.Stop()
-        Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
-    }
-    catch {
-        Write-Host "Error: An unexpected error occurred in Rename-HitomiItems (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
-    }
-}
 #endregion
 ##########################################################################
 #region Main Menu
@@ -1062,7 +745,7 @@ function Show-Menu {
 	Write-Color "4. ", "Search Database by SQL Query" -Color Green, Green
 	Write-Color "5. ", "Mark Favorites" -Color Green, Green
 	Write-Color "6. ", "Mark Duplicates" -Color Green, Green
-    Write-Color "7. ", "Rename Items" -Color Green, Green
+    Write-Color "7. ", "Rename Downloaded Galleries" -Color Green, Green
 	Write-Color "Q. ", "Quit" -Color Green, Green
     Write-Host "============================================================" -ForegroundColor Green
 }
@@ -1092,7 +775,7 @@ if ($Function) {
         }
         'Mark-Favorites' { Mark-Favorites }
         'Mark-DuplicateGalleries' { Mark-DuplicateGalleries }
-        'Rename-HitomiItems' { Rename-HitomiItems }
+        'Rename-Items' { Rename-Items -SiteName "Hitomi" }
         default { Write-Host "Invalid function name: $Function" -ForegroundColor Red }
     }
 	Stop-Transcript
@@ -1116,7 +799,7 @@ if ($Function) {
             '4' { Search-Database }
             '5' { Mark-Favorites }
             '6' { Mark-DuplicateGalleries }
-            '7' { Rename-HitomiItems }
+            '7' { Rename-Items -SiteName "Hitomi" }
             'q' { return }
         }
 		Stop-Transcript

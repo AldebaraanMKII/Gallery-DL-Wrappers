@@ -488,7 +488,7 @@ function Download-Gallery {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 		
         if (-not ($WhereClause)) {
-			Write-Host "Available columns for query: gid [int], token [string], title [string], title_jpn [string], eh_category [string], uploader [string], artists [string], parody [string], characters [string], post_date [string], language [string], lang [string], filesize [int], filecount [int], tags [string], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], ai_generated [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
+			Write-Host "Available columns for query: gid [int], token [string], title [string], title_jpn [string], eh_category [string], uploader [string], group_name [string], artists [string], parody [string], characters [string], post_date [string], language [string], lang [string], filesize [int], filecount [int], tags [string], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], ai_generated [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
 			
             $WhereClause = Read-Host "Enter WHERE clause for download"
         }
@@ -507,100 +507,14 @@ function Download-Gallery {
 					$galleryUrl = "https://exhentai.org/g/$($galleryId)/$($galleryToken)/"
 	
 					Write-Host "`nProcessing gallery: $galleryTitle" -ForegroundColor Blue
-					
-					$artists = $gallery.artists
-	
-					#region Path and Filename Resolution
-					$psResolvedDirectory = $DirectoryVariable
-					$psResolvedDirectory = $psResolvedDirectory -replace '%artists%', $artists
 ##########################################################################
-					foreach ($prop in $gallery.PSObject.Properties) {
-						if ($prop.Name -eq 'post_date') {
-							$match = [regex]::Match($psResolvedDirectory, '%post_date_([^%]+)%')
-							if ($match.Success) {
-								$dateFormat = $match.Groups[1].Value
-								$formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
-								$psResolvedDirectory = $psResolvedDirectory -replace $match.Value, $formattedDate
-							}
-						} elseif ($prop.Name -eq 'title') {
-							$placeholder = "%title%" # truncate title to max length 
-							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) {
-								$prop.Value.Substring(0, $MaxTitleCharacters) 
-							} else { 
-								$prop.Value 
-							} 
-							$psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $truncatedTitle 	
-						} else {
-							$placeholder = "%$($prop.Name)%"
-							$psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $prop.Value
-						}
-					}
-					$unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-					$psResolvedDirectory = $psResolvedDirectory -replace '%unix_timestamp%', $unixTimestamp
-					
-					$invalidPathChars = [System.IO.Path]::GetInvalidPathChars()
-					$invalidFileNameChars = [System.IO.Path]::GetInvalidFileNameChars()
-					$allInvalidChars = ($invalidPathChars + $invalidFileNameChars | Where-Object { $_ -ne '/' -and $_ -ne '\' } | Select-Object -Unique) -join ''
-					$regex = "[$([regex]::Escape($allInvalidChars))]"
-					$sanitizedDirectoryName = $psResolvedDirectory -replace $regex, ''
+					#region Path and Filename Resolution
+					$sanitizedDirectoryName = Resolve-Directory-Name -SiteName "ExHentai" -SQLObject $gallery
+					$gdlFilenameFormat = Resolve-Filename -SiteName "ExHentai" -SQLObject $gallery
+					$gdlMetadataFilenameFormat = Resolve-Metadata-Filename -SiteName "ExHentai" -SQLObject $gallery
 	
 					$galleryMainFolder = Join-Path -Path $AbsoluteDownloadPath -ChildPath $sanitizedDirectoryName
 					$galleryChapterFolder = if ($TachiyomiCompatibility) { Join-Path -Path $galleryMainFolder -ChildPath "Chapter" } else { $galleryMainFolder }
-##########################################################################
-					$gdlFilenameFormat = $FilenameVariable
-					foreach ($prop in $gallery.PSObject.Properties) {
-						if ($prop.Name -eq 'post_date') {
-							$match = [regex]::Match($gdlFilenameFormat, '%post_date_([^%]+)%')
-							if ($match.Success) {
-								$dateFormat = $match.Groups[1].Value
-								$formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
-								$gdlFilenameFormat = $gdlFilenameFormat -replace $match.Value, $formattedDate
-							}
-						} elseif ($prop.Name -eq 'title') {
-							$placeholder = "%title%" # truncate title to max length 
-							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) {
-								$prop.Value.Substring(0, $MaxTitleCharacters) 
-							} else { 
-								$prop.Value 
-							} 
-							$gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $truncatedTitle 	
-						} else {
-							$placeholder = "%$($prop.Name)%"
-							$gdlFilenameFormat = $gdlFilenameFormat -replace $placeholder, $prop.Value
-						}
-					}
-					$gdlFilenameFormat = $gdlFilenameFormat -replace '%artists%', $artists
-					$unixTimestamp = [long]([datetime]::Parse($gallery.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-					$gdlFilenameFormat = $gdlFilenameFormat -replace '%unix_timestamp%', $unixTimestamp
-					
-					$gdlFilenameFormat = $gdlFilenameFormat -replace '%num%', '{num}'
-					$gdlFilenameFormat = $gdlFilenameFormat -replace '%extension%', '{extension}'
-##########################################################################
-					$gdlMetadataFilenameFormat = $MetadataFilenameVariable
-					$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%artists%', $artists
-					foreach ($prop in $gallery.PSObject.Properties) {
-						if ($prop.Name -eq 'post_date') {
-							$match = [regex]::Match($gdlMetadataFilenameFormat, '%post_date_([^%]+)%')
-							if ($match.Success) {
-								$dateFormat = $match.Groups[1].Value
-								$formattedDate = (Get-Date $gallery.post_date).ToString($dateFormat)
-								$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $match.Value, $formattedDate
-							}
-						} elseif ($prop.Name -eq 'title') {
-							$placeholder = "%title%" # truncate title to max length 
-							$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) {
-								$prop.Value.Substring(0, $MaxTitleCharacters) 
-							} else { 
-								$prop.Value 
-							} 
-							$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $truncatedTitle 	
-						} else {
-							$placeholder = "%$($prop.Name)%"
-							$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace $placeholder, $prop.Value
-						}
-					}
-					$gdlMetadataFilenameFormat = $gdlMetadataFilenameFormat -replace '%id%', $gallery.gid
-					$gdlMetadataFilenameFormat += ".json"
 					#endregion
 ##########################################################################
 					$gdlArgs = @(
@@ -919,6 +833,7 @@ function Show-Menu {
 	Write-Color "4. ", "Search Database by SQL Query" -Color Green, Green
 	Write-Color "5. ", "Mark Favorites" -Color Green, Green
 	Write-Color "6. ", "Mark Duplicates" -Color Green, Green
+	Write-Color "7. ", "Rename Downloaded Galleries" -Color Green, Green
 	Write-Color "Q. ", "Quit" -Color Green, Green
     Write-Host "============================================================" -ForegroundColor Green
 }
@@ -949,6 +864,7 @@ if ($Function) {
         }
         'Mark-Favorites' { Mark-Favorites }
         'Mark-DuplicateGalleries' { Mark-DuplicateGalleries }
+        'Rename-Items' { Rename-Items -SiteName "ExHentai" }
         default { Write-Host "Invalid function name: $Function" -ForegroundColor Red }
     }
 	Stop-Transcript
@@ -972,6 +888,7 @@ if ($Function) {
             '4' { Search-Database }
             '5' { Mark-Favorites }
             '6' { Mark-DuplicateGalleries }
+            '7' { Rename-Items -SiteName "ExHentai" }
             'q' { return }
         }
 		Stop-Transcript
