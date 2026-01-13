@@ -135,7 +135,7 @@ function Archive-Metadata-Files {
     $archivePathName = Join-Path $MetadataArchiveFolder $archiveName
     if ((Get-ChildItem -Path $MetadataDirectory -ErrorAction SilentlyContinue).Count -gt 0) {
         if (Get-Command 7z -ErrorAction SilentlyContinue) {
-            Write-Host "Archiving metadata files to $archiveName..." -ForegroundColor Blue
+            Write-Host "Archiving metadata files to $archiveName..." -ForegroundColor Cyan
             $process = Start-Process 7z -ArgumentList "a", "-t7z", "`"$archivePathName`"", "`"$($MetadataDirectory)`"" -Wait -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\7z_out.txt" 
             if ($process.ExitCode -eq 0) {
                 Write-Host "Successfully created archive: $archivePathName" -ForegroundColor Green
@@ -158,7 +158,7 @@ function Add-Metadata-To-Database {
         [string]$DatabasePath,
         [string]$DirectoryLabel
     )
-    Write-Host "Preparing posts for database insertion..." -ForegroundColor Blue
+    Write-Host "Preparing posts for database insertion..." -ForegroundColor Cyan
     $infoFiles = Get-ChildItem -Path $MetadataDirectory -Filter "*.json" -Recurse
     $insertQueries = @()
 
@@ -219,7 +219,7 @@ function Add-Metadata-To-Database {
     }
 
     if ($insertQueries.Count -gt 0) {
-        Write-Host "Executing transaction to insert $($insertQueries.Count) posts..." -ForegroundColor Blue
+        Write-Host "Executing transaction to insert $($insertQueries.Count) posts..." -ForegroundColor Cyan
         $transactionQuery = "BEGIN TRANSACTION;`n" + ($insertQueries -join "`n") + "`nCOMMIT;"
         Invoke-SqliteQuery -DataSource $DatabasePath -Query $transactionQuery
         Write-Host "Successfully inserted $($insertQueries.Count) new posts into the database." -ForegroundColor Green
@@ -291,7 +291,7 @@ function Invoke-PostDL {
 				New-Item -Path $MetadataArchiveFolder -ItemType Directory -Force | Out-Null
 			}
 ##########################################################################
-			Write-Host "`nProcessing: $Label" -ForegroundColor Blue
+			Write-Host "`nProcessing: $Label" -ForegroundColor Cyan
             $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.pixiv.cookies=`"$AbsoluteCookiePath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' "
             if ($CreateMetadataJson) {
                 # $command += "--write-info-json "
@@ -305,9 +305,10 @@ function Invoke-PostDL {
             }
             $command += "--no-download `"$URL`""
 			
-			Write-Host "Executing command: $command" -ForegroundColor Blue
+			# Write-Host "Executing command: $command" -ForegroundColor Cyan
 			$currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
             # Invoke-Expression -Command $command *>&1
+			$stopwatch_2 = [System.Diagnostics.Stopwatch]::StartNew()
             Invoke-Expression -Command $command
             $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
 ##########################################################################
@@ -362,18 +363,22 @@ function Invoke-PostDL {
                         $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, profile_image, last_fetch_date, deleted) VALUES ($user_id, '$username', '$profileImageUrl', '$currentDate', 0);"
                     }
                 }
+				$stopwatch_2.Stop()
+				Write-Host "Finished in $($stopwatch_2.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
 ##########################################################################
             } elseif ($result -eq 'not_found') {
                 Write-Host "Marking as deleted due to 404 error: $username (ID: $user_id)" -ForegroundColor Yellow
                 $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, last_fetch_date, deleted) VALUES ($user_id, '$username', '$currentDate', 1);"
                 Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
+				$stopwatch_2.Stop()
 ##########################################################################
             } else {
 				Write-Host "Gallery-DL error: $($result)." -ForegroundColor Red
+				$stopwatch_2.Stop()
 			}
         }
 		$stopwatch_main.Stop()
-		Write-Host "`nFinished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+		Write-Host "`n(Total) Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
     }
     catch {
         Write-Host "Error: An unexpected error occurred in Invoke-PostDL (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
@@ -399,7 +404,7 @@ function Import-PostInfo {
                 foreach ($labelDir in $labelDirs) {
                     $MetadataDir = $labelDir.FullName
                     $DirectoryLabel = $labelDir.Name
-					Write-Host "`nProcessing $MetadataDir..." -ForegroundColor Blue
+					Write-Host "`nProcessing $MetadataDir..." -ForegroundColor Cyan
 					
 					$infoFiles = Get-ChildItem -Path $MetadataDir -Filter "*.json" -Recurse
 				
@@ -464,7 +469,7 @@ function Download-Post {
 					$postTitle = $post.title
 					$postUrl = "https://www.pixiv.net/en/artworks/$($postId)"
 	
-					Write-Host "`nProcessing post: $postTitle" -ForegroundColor Blue
+					Write-Host "`nProcessing post: $postTitle" -ForegroundColor Cyan
 ##########################################################################
 					#region Path and Filename Resolution
 					$sanitizedDirectoryName = Resolve-Directory-Name -SiteName "Pixiv" -SQLObject $post
@@ -504,7 +509,8 @@ function Download-Post {
 					
 					$gdlArgs += $postUrl
 					
-					Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
+					# Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
+					$stopwatch_2 = [System.Diagnostics.Stopwatch]::StartNew()
 					& $GalleryDLPath $gdlArgs
 					$result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
 ##########################################################################
@@ -582,14 +588,19 @@ function Download-Post {
 						$updateQuery = "UPDATE Posts SET downloaded = 1 WHERE post_id = $postId"
 						Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 						Write-Host "Successfully updated database for post: $postTitle" -ForegroundColor Green
+						
+						$stopwatch_2.Stop()
+						Write-Host "Finished in $($stopwatch_2.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
 					}
 					elseif ($result -eq 'not_found') {
 						Write-Host "Marking post as deleted due to 404 error: $postTitle" -ForegroundColor Yellow
 						$updateQuery = "UPDATE Posts SET deleted = 1 WHERE post_id = $postId"
 						Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
+						$stopwatch_2.Stop()
 					}
 					else {
 						Write-Host "Skipping $postTitle due to previous errors." -ForegroundColor Yellow
+						$stopwatch_2.Stop()
 					}
 				}
 				catch {
@@ -602,7 +613,7 @@ function Download-Post {
 		}
 ##########################################################################
 		$stopwatch_main.Stop()
-		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+		Write-Host "`n(Total) Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
     }
     catch {
         Write-Host "Error: An unexpected error occurred in Download-Post (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
@@ -621,7 +632,7 @@ function Mark-FavoritePosts {
         }
         else {
             foreach ($favDir in $FavoriteDirectories) {
-                Write-Host "Scanning favorite directory: $favDir" -ForegroundColor Blue
+                Write-Host "Scanning favorite directory: $favDir" -ForegroundColor Cyan
                 $infoFiles = Get-ChildItem -Path $favDir -Filter "*.json" -Recurse | Where-Object { $_.Name -ne "details.json" }
 
                 foreach ($file in $infoFiles) {
@@ -681,7 +692,7 @@ function Search-Database {
         }
 
         $query = "SELECT * FROM Posts WHERE $whereClause"
-        Write-Host "Executing query: $query" -ForegroundColor Blue
+        Write-Host "Executing query: $query" -ForegroundColor Cyan
         $results = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $query
 
         if ($results) {

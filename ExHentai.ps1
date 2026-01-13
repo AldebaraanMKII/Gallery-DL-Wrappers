@@ -172,7 +172,7 @@ function Archive-Metadata-Files {
     $archivePathName = Join-Path $MetadataArchiveFolder $archiveName
     if ((Get-ChildItem -Path $MetadataDirectory -ErrorAction SilentlyContinue).Count -gt 0) {
         if (Get-Command 7z -ErrorAction SilentlyContinue) {
-            Write-Host "Archiving metadata files to $archiveName..." -ForegroundColor Blue
+            Write-Host "Archiving metadata files to $archiveName..." -ForegroundColor Cyan
             $process = Start-Process 7z -ArgumentList "a", "-t7z", "`"$archivePathName`"", "`"$($MetadataDirectory)`"" -Wait -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\7z_out.txt" 
             if ($process.ExitCode -eq 0) {
                 Write-Host "Successfully created archive: $archivePathName" -ForegroundColor Green
@@ -238,7 +238,7 @@ function Add-Metadata-To-Database {
         [string]$DatabasePath,
         [string]$DirectoryLabel
     )
-    Write-Host "Preparing galleries for database insertion..." -ForegroundColor Blue
+    Write-Host "Preparing galleries for database insertion..." -ForegroundColor Cyan
     $infoFiles = Get-ChildItem -Path $MetadataDirectory -Filter "*.json" -Recurse
     $insertQueries = @()
 
@@ -315,7 +315,7 @@ function Add-Metadata-To-Database {
     }
 
     if ($insertQueries.Count -gt 0) {
-        Write-Host "Executing transaction to insert $($insertQueries.Count) galleries..." -ForegroundColor Blue
+        Write-Host "Executing transaction to insert $($insertQueries.Count) galleries..." -ForegroundColor Cyan
         $transactionQuery = "BEGIN TRANSACTION;`n" + ($insertQueries -join "`n") + "`nCOMMIT;"
         Invoke-SqliteQuery -DataSource $DatabasePath -Query $transactionQuery
         Write-Host "Successfully inserted $($insertQueries.Count) new galleries into the database." -ForegroundColor Green
@@ -401,7 +401,7 @@ function Invoke-GalleryDL {
             }
             $command += "--no-download --range 0 `"$URL`""
 			
-            Write-Host "Executing command: $command" -ForegroundColor Blue
+            # Write-Host "Executing command: $command" -ForegroundColor Cyan
             $currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
             # Invoke-Expression -Command $command *>&1
             Invoke-Expression -Command $command
@@ -410,12 +410,15 @@ function Invoke-GalleryDL {
             if ($result -eq 'success') {
                 $updateQuery = "INSERT OR REPLACE INTO URL (url, last_fetch_date) VALUES ('$OriginalURL', '$currentDate');"
                 Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
+				$stopwatch_2.Stop()
+				Write-Host "Finished in $($stopwatch_2.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
             } else {
 				Write-Host "Gallery-DL error: $($result)." -ForegroundColor Red
+				$stopwatch_2.Stop()
 			}
         }
 		$stopwatch_main.Stop()
-		Write-Host "`nFinished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+		Write-Host "`n(Total) Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
 ##########################################################################
     } catch {
         Write-Host "Error: An unexpected error occurred in Invoke-GalleryDL (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
@@ -441,7 +444,7 @@ function Import-GalleryInfo {
                 foreach ($labelDir in $labelDirs) {
                     $MetadataDir = $labelDir.FullName
                     $DirectoryLabel = $labelDir.Name
-                    Write-Host "`nProcessing metadata in directory: $MetadataDir (Label: $DirectoryLabel)..." -ForegroundColor Blue
+                    Write-Host "`nProcessing metadata in directory: $MetadataDir (Label: $DirectoryLabel)..." -ForegroundColor Cyan
                     
                     $infoFiles = Get-ChildItem -Path $MetadataDir -Filter "*.json" -Recurse
 ##########################################################################
@@ -506,7 +509,7 @@ function Download-Gallery {
 					$galleryTitle = $gallery.title
 					$galleryUrl = "https://exhentai.org/g/$($galleryId)/$($galleryToken)/"
 	
-					Write-Host "`nProcessing gallery: $galleryTitle" -ForegroundColor Blue
+					Write-Host "`nProcessing gallery: $galleryTitle" -ForegroundColor Cyan
 ##########################################################################
 					#region Path and Filename Resolution
 					$sanitizedDirectoryName = Resolve-Directory-Name -SiteName "ExHentai" -SQLObject $gallery
@@ -543,7 +546,7 @@ function Download-Gallery {
 					
 					$gdlArgs += $galleryUrl
 	
-					Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
+					# Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
 					& $GalleryDLPath $gdlArgs
 					$result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
 ##########################################################################
@@ -567,21 +570,26 @@ function Download-Gallery {
 								Write-Host "Found no image in $GalleryChapterFolder to create a cover with" -ForegroundColor Yellow
 							}
 						}
-##########################################################################
+
 						$updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE gid = $galleryId"
 						Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 						Write-Host "Successfully updated database for gallery: $galleryTitle" -ForegroundColor Green
-					}
-					elseif ($result -eq 'not_found') {
+						
+						$stopwatch_2.Stop()
+						Write-Host "Finished in $($stopwatch_2.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+##########################################################################
+					} elseif ($result -eq 'not_found') {
 						Write-Host "Marking gallery as deleted due to 404 error: $galleryTitle" -ForegroundColor Yellow
 						$updateQuery = "UPDATE Galleries SET deleted = 1 WHERE gid = $galleryId"
 						Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
-					}
-					else {
+						$stopwatch_2.Stop()
+##########################################################################
+					} else {
 						Write-Host "Skipping $galleryTitle due to previous errors." -ForegroundColor Yellow
+						$stopwatch_2.Stop()
 					}
-				}
-				catch {
+##########################################################################
+				} catch {
 					Write-Host "Error: An error occurred while processing gallery '$($gallery.title)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
 				}
 			}
@@ -591,9 +599,8 @@ function Download-Gallery {
 		}
 ##########################################################################
 		$stopwatch_main.Stop()
-		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
-    }
-    catch {
+		Write-Host "`n(Total) Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+    } catch {
         Write-Host "Error: An unexpected error occurred in Download-Gallery (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
     }
 }
@@ -610,7 +617,7 @@ function Mark-Favorites {
         }
         else {
             foreach ($favDir in $FavoriteDirectories) {
-                Write-Host "Scanning favorite directory: $favDir" -ForegroundColor Blue
+                Write-Host "Scanning favorite directory: $favDir" -ForegroundColor Cyan
                 $infoFiles = Get-ChildItem -Path $favDir -Filter "*.json" -Recurse | Where-Object { $_.Name -ne "details.json" }
 
                 foreach ($file in $infoFiles) {
@@ -669,7 +676,7 @@ function Search-Database {
 		}
 		
 		$query = "SELECT * FROM Galleries WHERE $whereClause"
-		Write-Host "Executing query: $query" -ForegroundColor Blue
+		Write-Host "Executing query: $query" -ForegroundColor Cyan
 		$results = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $query
 		
 		if ($results) {
@@ -763,7 +770,7 @@ function Mark-DuplicateGalleries {
         foreach ($group in $groupedGalleries) {
             if ($group.Count -le 1) { continue } # No duplicates in this group
 
-            Write-Host "Processing group: $($group.Name)" -ForegroundColor Blue
+            Write-Host "Processing group: $($group.Name)" -ForegroundColor Cyan
 
             # Sort to find the best one to keep
             $sortedGroup = $group.Group | Sort-Object -Property @{Expression={
@@ -806,7 +813,7 @@ function Mark-DuplicateGalleries {
             $idsToUpdate = $galleriesToUpdate -join ','
             $updateQuery = "UPDATE Galleries SET duplicate_or_language_preference = 1 WHERE gid IN ($idsToUpdate)"
             
-            Write-Host "`nSetting $($galleriesToUpdate.Count) galleries (out of $($galleries.Count)) as duplicate_or_language_preference in the database..." -ForegroundColor Blue
+            Write-Host "`nSetting $($galleriesToUpdate.Count) galleries (out of $($galleries.Count)) as duplicate_or_language_preference in the database..." -ForegroundColor Cyan
             Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
             Write-Host "Database update complete." -ForegroundColor Green
         } else {

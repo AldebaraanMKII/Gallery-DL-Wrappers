@@ -307,9 +307,10 @@ function Invoke-GalleryDL {
             }
             $command += "--no-download --range 0 `"$URL`""
 			
-            Write-Host "Executing command: $command" -ForegroundColor Blue
+            # Write-Host "Executing command: $command" -ForegroundColor Cyan
             $currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
             # Invoke-Expression -Command $command *>&1
+			$stopwatch_2 = [System.Diagnostics.Stopwatch]::StartNew()
             Invoke-Expression -Command $command
 ##########################################################################
             $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
@@ -317,15 +318,17 @@ function Invoke-GalleryDL {
                 $updateQuery = "INSERT OR REPLACE INTO URL (url, last_fetch_date) VALUES ('$URL', '$currentDate');"
                 Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 				
-				$stopwatch_main.Stop()
-				Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+				$stopwatch_2.Stop()
+				Write-Host "Finished in $($stopwatch_2.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
 ##########################################################################
             } else {
+				$stopwatch_2.Stop()
 				Write-Host "Gallery-DL error: $($result)." -ForegroundColor Red
+				Write-Host "Finished in $($stopwatch_2.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
 			}
         }
 		$stopwatch_main.Stop()
-		Write-Host "`nFinished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+		Write-Host "`n(Total) Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
     }
     catch {
         Write-Host "Error: An unexpected error occurred in Invoke-GalleryDL (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
@@ -350,7 +353,7 @@ function Import-GalleryInfo {
                 foreach ($labelDir in $labelDirs) {
                     $MetadataDir = $labelDir.FullName
                     $DirectoryLabel = $labelDir.Name
-                    Write-Host "`nProcessing metadata in directory: $MetadataDir (Label: $DirectoryLabel)..." -ForegroundColor Blue
+                    Write-Host "`nProcessing metadata in directory: $MetadataDir (Label: $DirectoryLabel)..." -ForegroundColor Cyan
                     
                     $infoFiles = Get-ChildItem -Path $MetadataDir -Filter "*.json" -Recurse
 ##########################################################################
@@ -415,7 +418,7 @@ function Download-Gallery {
 					$galleryTitle = $gallery.title
 					$galleryUrl = "https://hitomi.la/galleries/$($galleryId).html"
 	
-					Write-Host "`nProcessing gallery: $galleryTitle" -ForegroundColor Blue
+					Write-Host "`nProcessing gallery: $galleryTitle" -ForegroundColor Cyan
 	
 					#region Path and Filename Resolution
 					$sanitizedDirectoryName = Resolve-Directory-Name -SiteName "Hitomi" -SQLObject $gallery
@@ -451,8 +454,9 @@ function Download-Gallery {
 					
 					$gdlArgs += $galleryUrl
 	
-					Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
+					# Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
 					& $GalleryDLPath $gdlArgs
+					$stopwatch_2 = [System.Diagnostics.Stopwatch]::StartNew()
 					$result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
 ##########################################################################
 					if ($result -eq 'success') {
@@ -479,14 +483,18 @@ function Download-Gallery {
 						$updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE gallery_id = $galleryId"
 						Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 						Write-Host "Successfully updated database for gallery: $galleryTitle" -ForegroundColor Green
+						$stopwatch_2.Stop()
+						Write-Host "Finished in $($stopwatch_2.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
 					}
 					elseif ($result -eq 'not_found') {
 						Write-Host "Marking gallery as deleted due to 404 error: $galleryTitle" -ForegroundColor Yellow
 						$updateQuery = "UPDATE Galleries SET deleted = 1 WHERE gallery_id = $galleryId"
 						Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
+						$stopwatch_2.Stop()
 					}
 					else {
 						Write-Host "Skipping $galleryTitle due to previous errors." -ForegroundColor Yellow
+						$stopwatch_2.Stop()
 					}
 				}
 				catch {
@@ -499,7 +507,7 @@ function Download-Gallery {
 		}
 ##########################################################################
 		$stopwatch_main.Stop()
-		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+		Write-Host "`n(Total) Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
     }
     catch {
         Write-Host "Error: An unexpected error occurred in Download-Gallery (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
@@ -669,7 +677,7 @@ function Mark-DuplicateGalleries {
         foreach ($group in $groupedGalleries) {
             if ($group.Count -le 1) { continue } # No duplicates in this group
 
-            Write-Host "Processing group: $($group.Name)" -ForegroundColor Blue
+            Write-Host "Processing group: $($group.Name)" -ForegroundColor Cyan
 
             # Sort to find the best one to keep
             $sortedGroup = $group.Group | Sort-Object -Property @{Expression={
