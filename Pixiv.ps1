@@ -252,12 +252,13 @@ function Invoke-PostDL {
             $match = [regex]::Match($URL, 'pixiv\.net\/en\/users\/(\d+)')
             $user_id = if ($match.Success) { [int]$match.Groups[1].Value } else { $null }
 ##########################################################################
+			Write-Host "`nProcessing: $Label" -ForegroundColor Cyan
             # Fetch both fields in one query
             $Query = "SELECT deleted, last_fetch_date, profile_image FROM Usernames WHERE user_id = $user_id"
             $query_result = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $Query
             
             if (-not $query_result) {
-                Write-Host "`nUser $Label not found in database. Adding..." -ForegroundColor Cyan
+                Write-Host "User $Label not found in database. Adding..." -ForegroundColor Cyan
                 # Handle as a new user (no cooldown, default date)
                 $dateFilter = '2000, 1, 1, 0, 0, 0'
             } else {
@@ -267,6 +268,7 @@ function Invoke-PostDL {
                     $lastFetchDate = $query_result.last_fetch_date
             
                     if (-not $lastFetchDate) {
+						Write-Host "No last_fetch_date found in database for $Label. Starting from scratch." -ForegroundColor Yellow
                         $dateFilter = '2000, 1, 1, 0, 0, 0'
                     } else {
                         $date = [datetime]::ParseExact($lastFetchDate, "yyyy-MM-dd HH:mm:ss", $null)
@@ -275,9 +277,11 @@ function Invoke-PostDL {
                         # Check cooldown
                         $timeSinceLastFetch = (New-TimeSpan -Start $date -End (Get-Date)).TotalSeconds
                         if ($timeSinceLastFetch -lt $GalleryDLMetadataCooldownSeconds) {
-                            Write-Host "`nSkipping $Label. Last fetch was $($timeSinceLastFetch) seconds ago, which is less than the $GalleryDLMetadataCooldownSeconds second cooldown." -ForegroundColor Yellow
+                            Write-Host "Skipping $Label. Last fetch was $($timeSinceLastFetch) seconds ago, which is less than the $GalleryDLMetadataCooldownSeconds second cooldown." -ForegroundColor Yellow
                             continue    #go to next item
-                        }
+						} else {
+							Write-Host "Filtering from date: $date." -ForegroundColor Cyan
+						}
                     }
                 } else {
                     Write-Host "Skipping deleted user $Label." -ForegroundColor Yellow
@@ -291,15 +295,8 @@ function Invoke-PostDL {
 				New-Item -Path $MetadataArchiveFolder -ItemType Directory -Force | Out-Null
 			}
 ##########################################################################
-			Write-Host "`nProcessing: $Label" -ForegroundColor Cyan
-            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.pixiv.cookies=`"$AbsoluteCookiePath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' "
-            if ($CreateMetadataJson) {
-                # $command += "--write-info-json "
-                $command += "-P 'metadata@post' "
-                $command += "-O filename='[{user['name']}] ({id}) {title[:$MaxTitleCharacters]}.json' "
-                $command += "-O exclude='[`"frames`"]' "
-                # $command += "--post-range 1 "
-            }
+            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.pixiv.cookies=`"$AbsoluteCookiePath`" -o cache.file=`"$AbsoluteCachePath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' -P 'metadata@post' -O filename='[{user['name']}] ({id}) {title[:$MaxTitleCharacters]}.json' -O exclude='[`"frames`"]' "
+			
             if ($GalleryDLVerbose) {
                 $command += "--verbose "
             }
@@ -310,8 +307,8 @@ function Invoke-PostDL {
             # Invoke-Expression -Command $command *>&1
 			$stopwatch_2 = [System.Diagnostics.Stopwatch]::StartNew()
             Invoke-Expression -Command $command
-            $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
 ##########################################################################
+            $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
             if ($result -eq 'success') {
                 # now update profile_image if needed
                 $profileImageUrl = $null

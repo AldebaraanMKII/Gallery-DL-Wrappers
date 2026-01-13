@@ -271,10 +271,13 @@ function Invoke-GalleryDL {
             $URL = $item[1]
             # Use the global $DownloadPath from (config) Hitomi.ps1
 ##########################################################################
+            Write-Host "`nFetching $Label ($($URL))..." -ForegroundColor Cyan
+			
             $lastFetchDateQuery = "SELECT last_fetch_date FROM URL WHERE url = '$URL'"
             $lastFetchDate = (Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $lastFetchDateQuery).last_fetch_date
 
             if (-not $lastFetchDate) {
+                Write-Host "No last_fetch_date found in database for $Label. Starting from scratch." -ForegroundColor Yellow
                 $dateFilter = '2000, 1, 1, 0, 0, 0'
             } else {
                 $date = [datetime]::ParseExact($lastFetchDate, "yyyy-MM-dd HH:mm:ss", $null)
@@ -283,11 +286,12 @@ function Invoke-GalleryDL {
                 # Check if enough time has passed since last fetch
                 $timeSinceLastFetch = (New-TimeSpan -Start $date -End (Get-Date)).TotalSeconds
                 if ($timeSinceLastFetch -lt $GalleryDLMetadataCooldownSeconds) {
-                    Write-Host "`nSkipping $Label ($URL). Last fetch was $($timeSinceLastFetch) seconds ago, which is less than the $($GalleryDLMetadataCooldownSeconds) second cooldown." -ForegroundColor Yellow
+                    Write-Host "Skipping $Label ($URL). Last fetch was $($timeSinceLastFetch) seconds ago, which is less than the $($GalleryDLMetadataCooldownSeconds) second cooldown." -ForegroundColor Yellow
                     continue # Skip to the next item in the UrlList
-                }
+                } else {
+					Write-Host "Filtering from date: $date." -ForegroundColor Cyan
+				}
             }
-            Write-Host "`nFetching $Label ($($URL))..." -ForegroundColor Cyan
 			
 			#creates metadata folder
 			$MetadataArchiveFolder = Join-Path $AbsoluteDownloadPath "MetadataTemp\$Label"
@@ -295,19 +299,14 @@ function Invoke-GalleryDL {
 				New-Item -Path $MetadataArchiveFolder -ItemType Directory -Force | Out-Null
 			}
 ##########################################################################
-            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' "
-            if ($CreateMetadataJson) {
-                # $command += "--write-info-json "
-                $command += "-P 'metadata@post' "
-                $command += "-O filename='({gallery_id}) {title[:$MaxTitleCharacters]}.json' "
-                $command += "-O exclude='[`"frames`"]' "
-            }
-            if ($GalleryDLVerbose) {
-                $command += "--verbose "
-            }
-            $command += "--no-download --range 0 `"$URL`""
+			$command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' -P 'metadata@post' -O filename='({gallery_id}) {title[:$MaxTitleCharacters]}.json' -O exclude='[`"frames`"]' "
+
+			if ($GalleryDLVerbose) {
+				$command += "--verbose "
+			}
+			$command += "--no-download --range 0 `"$URL`""
 			
-            # Write-Host "Executing command: $command" -ForegroundColor Cyan
+			# Write-Host "Executing command: $command" -ForegroundColor Cyan
             $currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
             # Invoke-Expression -Command $command *>&1
 			$stopwatch_2 = [System.Diagnostics.Stopwatch]::StartNew()

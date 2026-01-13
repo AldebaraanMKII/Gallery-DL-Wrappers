@@ -346,11 +346,14 @@ function Invoke-GalleryDL {
             $URL = $item[1]
 			$OriginalURL = $URL	#fix for URL being modified if a json exists in metadata folder
             # Use the global $DownloadPath from (config) ExHentai.ps1
+##########################################################################
+            Write-Host "`nFetching $Label ($($URL))..." -ForegroundColor Cyan
 
             $lastFetchDateQuery = "SELECT last_fetch_date FROM URL WHERE url = '$URL'"
             $lastFetchDate = (Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $lastFetchDateQuery).last_fetch_date
 
             if (-not $lastFetchDate) {
+                Write-Host "No last_fetch_date found in database for $Label. Starting from scratch." -ForegroundColor Yellow
                 $dateFilter = '2000, 1, 1, 0, 0, 0'
             } else {
                 $date = [datetime]::ParseExact($lastFetchDate, "yyyy-MM-dd HH:mm:ss", $null)
@@ -359,11 +362,12 @@ function Invoke-GalleryDL {
                 # Check if enough time has passed since last fetch
                 $timeSinceLastFetch = (New-TimeSpan -Start $date -End (Get-Date)).TotalSeconds
                 if ($timeSinceLastFetch -lt $GalleryDLMetadataCooldownSeconds) {
-                    Write-Host "`nSkipping $Label ($URL). Last fetch was $($timeSinceLastFetch) seconds ago, which is less than the $($GalleryDLMetadataCooldownSeconds) second cooldown." -ForegroundColor Yellow
+                    Write-Host "Skipping $Label ($URL). Last fetch was $($timeSinceLastFetch) seconds ago, which is less than the $($GalleryDLMetadataCooldownSeconds) second cooldown." -ForegroundColor Yellow
                     continue # Skip to the next item in the UrlList
-                }
+                } else {
+					Write-Host "Filtering from date: $date." -ForegroundColor Cyan
+				}
             }
-            Write-Host "`nFetching $Label ($($URL))..." -ForegroundColor Cyan
 ##########################################################################
 			$MetadataTempPath = Join-Path -Path $AbsoluteDownloadPath -ChildPath (Join-Path "MetadataTemp" $Label)
 			if (Test-Path -Path $MetadataTempPath) {
@@ -389,13 +393,8 @@ function Invoke-GalleryDL {
 				New-Item -Path $MetadataTempPath -ItemType Directory -Force | Out-Null
 			}
 ##########################################################################
-            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.exhentai.cookies=`"$AbsoluteCookiePath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' "
-            if ($CreateMetadataJson) {
-                # $command += "--write-info-json "
-                $command += "-P 'metadata@post' "
-                $command += "-O 'filename=({gid}) {title[:$MaxTitleCharacters]}.json' "
-                $command += "-O exclude='[`"frames`"]' "
-            }
+            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.exhentai.cookies=`"$AbsoluteCookiePath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' -P 'metadata@post' -O 'filename=({gid}) {title[:$MaxTitleCharacters]}.json' -O exclude='[`"frames`"]' "
+			
             if ($GalleryDLVerbose) {
                 $command += "--verbose "
             }
@@ -405,8 +404,8 @@ function Invoke-GalleryDL {
             $currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
             # Invoke-Expression -Command $command *>&1
             Invoke-Expression -Command $command
-            $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
 ##########################################################################
+            $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
             if ($result -eq 'success') {
                 $updateQuery = "INSERT OR REPLACE INTO URL (url, last_fetch_date) VALUES ('$OriginalURL', '$currentDate');"
                 Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
