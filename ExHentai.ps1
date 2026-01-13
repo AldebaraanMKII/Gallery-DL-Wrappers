@@ -74,7 +74,7 @@ function New-ComicInfoXml {
         $cleanedTags = $tags | ForEach-Object { $_ -replace '^.+?[:：]', '' }
         $root.AppendChild($xml.CreateElement("Genre")).InnerText = ($cleanedTags -join ', ')
 
-        $root.AppendChild($xml.CreateElement("Web")).InnerText = "https://exhentai.org/g/$($Gallery.gid)/$($Gallery.token)/"
+        $root.AppendChild($xml.CreateElement("Web")).InnerText = "https://exhentai.org/g/$($Gallery.gallery_id)/$($Gallery.token)/"
         
         $tyNamespace = "http://www.w3.org/2001/XMLSchema"
         $publishingStatus = $xml.CreateElement("ty", "PublishingStatusTachiyomi", $tyNamespace)
@@ -249,7 +249,7 @@ function Add-Metadata-To-Database {
                 Write-Host "Error: Could not read or parse JSON file: $($file.FullName)" -ForegroundColor Red
                 continue
             }
-            $checkQuery = "SELECT 1 FROM Galleries WHERE gid = $($jsonContent.gid)"
+            $checkQuery = "SELECT 1 FROM Galleries WHERE gallery_id = $($jsonContent.gid)"
             $exists = Invoke-SqliteQuery -DataSource $DatabasePath -Query $checkQuery
             if ($exists) {
                 Write-Host "(Skip) Gallery ID $($jsonContent.gid) already exists in the database." -ForegroundColor Yellow
@@ -279,7 +279,7 @@ function Add-Metadata-To-Database {
             $fixed_tags = ($jsonContent.tags | Where-Object {$_ -notlike 'artist:*' -and $_ -notlike 'language:*' -and $_ -notlike 'parody:*' -and $_ -notlike 'character:*'} | ForEach-Object { Process-ExHentaiTag $_ } | ForEach-Object { $_ -replace "'", "''" }) -join ', '
 			
             $insertData = @{
-                gid = $jsonContent.gid
+                gallery_id = $jsonContent.gid
                 token = $jsonContent.token
                 title = $sanitized_title.Trim()
                 title_jpn = $fixed_TitleJPN.Trim()
@@ -491,7 +491,7 @@ function Download-Gallery {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 		
         if (-not ($WhereClause)) {
-			Write-Host "Available columns for query: gid [int], token [string], title [string], title_jpn [string], eh_category [string], uploader [string], group_name [string], artists [string], parody [string], characters [string], post_date [string], language [string], lang [string], filesize [int], filecount [int], tags [string], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], ai_generated [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
+			Write-Host "Available columns for query: gallery_id [int], token [string], title [string], title_jpn [string], eh_category [string], uploader [string], group_name [string], artists [string], parody [string], characters [string], post_date [string], language [string], lang [string], filesize [int], filecount [int], tags [string], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], ai_generated [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
 			
             $WhereClause = Read-Host "Enter WHERE clause for download"
         }
@@ -504,7 +504,7 @@ function Download-Gallery {
 			
 			foreach ($gallery in $galleries) {
 				try {
-					$galleryId = $gallery.gid
+					$galleryId = $gallery.gallery_id
 					$galleryToken = $gallery.token
 					$galleryTitle = $gallery.title
 					$galleryUrl = "https://exhentai.org/g/$($galleryId)/$($galleryToken)/"
@@ -571,7 +571,7 @@ function Download-Gallery {
 							}
 						}
 
-						$updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE gid = $galleryId"
+						$updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE gallery_id = $galleryId"
 						Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 						Write-Host "Successfully updated database for gallery: $galleryTitle" -ForegroundColor Green
 						
@@ -580,7 +580,7 @@ function Download-Gallery {
 ##########################################################################
 					} elseif ($result -eq 'not_found') {
 						Write-Host "Marking gallery as deleted due to 404 error: $galleryTitle" -ForegroundColor Yellow
-						$updateQuery = "UPDATE Galleries SET deleted = 1 WHERE gid = $galleryId"
+						$updateQuery = "UPDATE Galleries SET deleted = 1 WHERE gallery_id = $galleryId"
 						Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 						$stopwatch_2.Stop()
 ##########################################################################
@@ -626,11 +626,11 @@ function Mark-Favorites {
                         $galleryId = $jsonContent.gid
 
                         if ($galleryId) {
-                            $checkQuery = "SELECT 1 FROM Galleries WHERE gid = $galleryId"
+                            $checkQuery = "SELECT 1 FROM Galleries WHERE gallery_id = $galleryId"
                             $exists = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $checkQuery
 
                             if ($exists) {
-                                $updateQuery = "UPDATE Galleries SET favorite = 1 WHERE gid = $galleryId"
+                                $updateQuery = "UPDATE Galleries SET favorite = 1 WHERE gallery_id = $galleryId"
                                 Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
                                 Write-Host "Gallery with ID $galleryId marked as favorite." -ForegroundColor Green
                             }
@@ -639,7 +639,7 @@ function Mark-Favorites {
                             }
                         }
                         else {
-                            Write-Host "Warning: .json file in '$($file.DirectoryName)' does not contain a gid. Skipping." -ForegroundColor Yellow
+                            Write-Host "Warning: .json file in '$($file.DirectoryName)' does not contain a gallery ID. Skipping." -ForegroundColor Yellow
                         }
                     }
                     catch {
@@ -665,7 +665,7 @@ function Search-Database {
     try {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 		
-		Write-Host "Available columns for search: gid [int], token [string], title [string], title_jpn [string], eh_category [string], uploader [string], artists [string], parody [string], characters [string], post_date [string], language [string], lang [string], filesize [int], filecount [int], tags [string], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], ai_generated [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
+		Write-Host "Available columns for search: gallery_id [int], token [string], title [string], title_jpn [string], eh_category [string], uploader [string], artists [string], parody [string], characters [string], post_date [string], language [string], lang [string], filesize [int], filecount [int], tags [string], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], ai_generated [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
 		
         if (!($WhereClause)) {
 		    $whereClause = Read-Host "Enter WHERE clause to search the database (e.g., language = 'Japanese' AND filecount > 50)"
@@ -684,10 +684,10 @@ function Search-Database {
 		    # $results | Format-Table -AutoSize
 		
 		    # Example of more detailed display for gallery-like results
-		    if ($results[0] -is [psobject] -and $results[0].PSObject.Properties.Name -contains "gid") {
+		    if ($results[0] -is [psobject] -and $results[0].PSObject.Properties.Name -contains "gallery_id") {
 		        Write-Host "`n--- Detailed Gallery Results ---" -ForegroundColor Green
 		        foreach ($gallery in $results) {
-		            # Write-Host "Gallery ID: $($gallery.gid)"
+		            # Write-Host "Gallery ID: $($gallery.gallery_id)"
 		            # Write-Host "Title: $($gallery.title)"
 		            # Write-Host "Uploader: $($gallery.uploader)"
 		            # Write-Host "Artist(s): $($gallery.artists)"
@@ -700,7 +700,7 @@ function Search-Database {
 		            # Write-Host "Post Date: $($gallery.post_date)"
 		            # Write-Host "--------------------------------"
 					
-					Write-Color "Gallery ID: ", "$($gallery.gid)" -Color Green, White
+					Write-Color "Gallery ID: ", "$($gallery.gallery_id)" -Color Green, White
 					Write-Color "Title: ", "$($gallery.title)" -Color Green, White
 					# Write-Color "Uploader: ", "$($gallery.uploader)" -Color Green, White
 					if (![string]::IsNullOrEmpty($gallery.artists)) {
@@ -796,22 +796,22 @@ function Mark-DuplicateGalleries {
 			#check if decensored
 			$decensored = if ($galleryToKeep.title -like '*decensored*') { $true } else { $false }
 			
-            Write-Host "  Keeping: $($galleryToKeep.title) (ID: $($galleryToKeep.gid)) (language: $($galleryToKeep.language)) (pages: $($galleryToKeep.filecount)) (date: $($galleryToKeep.post_date)) (Decensored: $decensored)" -ForegroundColor Green
+            Write-Host "  Keeping: $($galleryToKeep.title) (ID: $($galleryToKeep.gallery_id)) (language: $($galleryToKeep.language)) (pages: $($galleryToKeep.filecount)) (date: $($galleryToKeep.post_date)) (Decensored: $decensored)" -ForegroundColor Green
 
-            $duplicates = $sortedGroup | Where-Object { $_.gid -ne $galleryToKeep.gid }
+            $duplicates = $sortedGroup | Where-Object { $_.gallery_id -ne $galleryToKeep.gallery_id }
             
             foreach($dup in $duplicates){
 				#check if decensored
 				$decensored = if ($dup.title -like '*decensored*') { $true } else { $false }
-                Write-Host "  Marking as duplicate_or_language_preference: $($dup.title) (ID: $($dup.gid)) (language: $($dup.language)) (pages: $($dup.filecount))  (date: $($dup.post_date)) (Decensored: $decensored)" -ForegroundColor Yellow
-                $galleriesToUpdate.Add($dup.gid)
+                Write-Host "  Marking as duplicate_or_language_preference: $($dup.title) (ID: $($dup.gallery_id)) (language: $($dup.language)) (pages: $($dup.filecount))  (date: $($dup.post_date)) (Decensored: $decensored)" -ForegroundColor Yellow
+                $galleriesToUpdate.Add($dup.gallery_id)
             }
         }
 ##########################################################################
         # 5. Update database
         if ($galleriesToUpdate.Count -gt 0) {
             $idsToUpdate = $galleriesToUpdate -join ','
-            $updateQuery = "UPDATE Galleries SET duplicate_or_language_preference = 1 WHERE gid IN ($idsToUpdate)"
+            $updateQuery = "UPDATE Galleries SET duplicate_or_language_preference = 1 WHERE gallery_id IN ($idsToUpdate)"
             
             Write-Host "`nSetting $($galleriesToUpdate.Count) galleries (out of $($galleries.Count)) as duplicate_or_language_preference in the database..." -ForegroundColor Cyan
             Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery

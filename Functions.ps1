@@ -137,7 +137,7 @@ function Create-Database-If-It-Doesnt-Exist {
 			Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
 		
 			$createTableQuery = "CREATE TABLE IF NOT EXISTS Galleries (
-				gid INTEGER PRIMARY KEY,
+				gallery_id INTEGER PRIMARY KEY,
 				token TEXT,
 				title TEXT,
 				title_jpn TEXT,
@@ -319,10 +319,8 @@ function Resolve-Metadata-Filename {
 		}
 	}
 #######################################################################
-	if ($SiteName -eq "Hitomi") {
+	if ($SiteName -in "Hitomi", "Exhentai") {
 		$metadataFilename = $metadataFilename -replace '%id%', $SQLObject.gallery_id
-	} elseif ($SiteName -eq "Exhentai") {
-		$metadataFilename = $metadataFilename -replace '%id%', $SQLObject.gid
 	} elseif ($SiteName -eq "Pixiv") {
 		$metadataFilename = $metadataFilename -replace '%id%', $SQLObject.post_id
 	}
@@ -452,7 +450,7 @@ function Rename-Items {
 ##########################################################################
 						} elseif ($SiteName -eq "ExHentai") {
 							$JsonID = $jsonContent.gid
-							$SQLQuery = "SELECT * FROM Galleries WHERE gid = $JsonID"
+							$SQLQuery = "SELECT * FROM Galleries WHERE gallery_id = $JsonID"
 							$IDNotFoundDBMessage = "Warning: Gallery with ID $JsonID not found in the database. Skipping."
 							$ProcessingItemMessage = "`nProcessing gallery:"
 ##########################################################################
