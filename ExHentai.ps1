@@ -664,7 +664,7 @@ function Search-Database {
     try {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 		
-		Write-Host "Available columns for search: gallery_id [int], token [string], title [string], title_jpn [string], eh_category [string], uploader [string], artists [string], parody [string], characters [string], post_date [string], language [string], lang [string], filesize [int], filecount [int], tags [string], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], ai_generated [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
+		Write-Host "Available columns for search: gallery_id [int], token [string], title [string], title_jpn [string], eh_category [string], uploader [string], group_name [string], artists [string], parody [string], characters [string], post_date [string], language [string], lang [string], filesize [int], filecount [int], tags [string], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], ai_generated [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
 		
         if (!($WhereClause)) {
 		    $whereClause = Read-Host "Enter WHERE clause to search the database (e.g., language = 'Japanese' AND filecount > 50)"
@@ -702,6 +702,9 @@ function Search-Database {
 					Write-Color "Gallery ID: ", "$($gallery.gallery_id)" -Color Green, White
 					Write-Color "Title: ", "$($gallery.title)" -Color Green, White
 					# Write-Color "Uploader: ", "$($gallery.uploader)" -Color Green, White
+					if (![string]::IsNullOrEmpty($gallery.group_name)) {
+						Write-Color "Group(s): ", "$($gallery.group_name)" -Color Green, White
+					}
 					if (![string]::IsNullOrEmpty($gallery.artists)) {
 						Write-Color "Artist(s): ", "$($gallery.artists)" -Color Green, White
 					}

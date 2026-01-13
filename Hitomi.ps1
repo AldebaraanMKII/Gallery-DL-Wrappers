@@ -599,19 +599,19 @@ function Search-Database {
                     # Write-Host "Gallery ID: $($gallery.gallery_id)"
                     # Write-Host "Title: $($gallery.title)"
 					# if (!$gallery.group -eq $null) {
-						# Write-Host "Group: $($gallery.group)"
+						# Write-Host "Group: $($gallery.group_name)"
 					# }
                     # Write-Host "Artist(s): $($gallery.artists)"
                     # Write-Host "Tags: $($gallery.tags)"
                     # Write-Host "Language: $($gallery.language)"
                     # Write-Host "Post Date: $($gallery.post_date)"
-                    # Write-Host "Pages: $($gallery.count)"
+                    # Write-Host "Pages: $($gallery.page_count)"
                     # Write-Host "--------------------------------"
 					
 					Write-Color "Gallery ID: ", "$($gallery.gallery_id)" -Color Green, White
 					Write-Color "Title: ", "$($gallery.title)" -Color Green, White
-					if (![string]::IsNullOrEmpty($gallery.group)) {
-						Write-Color "Group(s): ", "$($gallery.group)" -Color Green, White
+					if (![string]::IsNullOrEmpty($gallery.group_name)) {
+						Write-Color "Group(s): ", "$($gallery.group_name)" -Color Green, White
 					}
 					Write-Color "Artist(s): ", "$($gallery.artists)" -Color Green, White
 					if (![string]::IsNullOrEmpty($gallery.parody)) {
@@ -624,7 +624,7 @@ function Search-Database {
 					Write-Color "Language: ", "$($gallery.language)" -Color Green, White
 					Write-Color "Post Date: ", "$($gallery.post_date)" -Color Green, White
 					Write-Color "Type: ", "$($gallery.type)" -Color Green, White
-					Write-Color "Pages: ", "$($gallery.count)" -Color Green, White
+					Write-Color "Pages: ", "$($gallery.page_count)" -Color Green, White
                     Write-Host "------------------------------------------" -ForegroundColor Green
                 }
             }
