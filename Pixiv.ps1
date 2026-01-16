@@ -634,7 +634,7 @@ function Mark-FavoritePosts {
 
                 foreach ($file in $infoFiles) {
                     try {
-                        $jsonContent = Get-Content -Path $file.FullName | ConvertFrom-Json
+                        $jsonContent = Get-Content -LiteralPath $file.FullName | ConvertFrom-Json
                         $postId = $jsonContent.id
 
                         if ($postId) {

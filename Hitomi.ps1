@@ -530,7 +530,7 @@ function Mark-Favorites {
 
                 foreach ($file in $infoFiles) {
                     try {
-                        $jsonContent = Get-Content -Path $file.FullName | ConvertFrom-Json
+                        $jsonContent = Get-Content -LiteralPath $file.FullName | ConvertFrom-Json
                         $galleryId = $jsonContent.gallery_id
 
                         if ($galleryId) {
