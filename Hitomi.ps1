@@ -436,12 +436,12 @@ function Download-Gallery {
 						"-o", "directory=."
 					)
 					
-					if ($CreateMetadataJson) {
+					# if ($CreateMetadataJson) {
 						# $gdlArgs += "--write-info-json"
 						$gdlArgs += "-P", "metadata@post"
 						$gdlArgs += "-O", "filename=$gdlMetadataFilenameFormat"
 						$gdlArgs += "-O", "exclude='[`"frames`"]'"
-					}
+					# }
 					
 					if ($UseArchiveForDownloads) {
 						$gdlArgs += "--download-archive", "$AbsoluteDownloadArchivePath"
