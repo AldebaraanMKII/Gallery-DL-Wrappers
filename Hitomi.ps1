@@ -418,7 +418,7 @@ function Download-Gallery {
 					$galleryUrl = "https://hitomi.la/galleries/$($galleryId).html"
 	
 					Write-Host "`nProcessing gallery: $galleryTitle" -ForegroundColor Cyan
-	
+					
 					#region Path and Filename Resolution
 					$sanitizedDirectoryName = Resolve-Directory-Name -SiteName "Hitomi" -SQLObject $gallery
 					$gdlFilenameFormat = Resolve-Filename -SiteName "Hitomi" -SQLObject $gallery

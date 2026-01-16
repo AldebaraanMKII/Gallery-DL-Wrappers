@@ -210,6 +210,7 @@ function Resolve-Directory-Name {
 	$psResolvedDirectory = $psResolvedDirectory -replace '%unix_timestamp%', $unixTimestamp
 	
 	$psResolvedDirectory = $psResolvedDirectory -replace $regex, ''
+	$psResolvedDirectory = $psResolvedDirectory -replace '[\\/]', ' ' #remove /\
 					
     return $psResolvedDirectory
 }
@@ -274,6 +275,7 @@ function Resolve-Filename {
 #######################################################################
 	$unixTimestamp = [long]([datetime]::Parse($SQLObject.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
 	$baseFilename = $baseFilename -replace '%unix_timestamp%', $unixTimestamp
+	$baseFilename = $baseFilename -replace '[\\/]', ' ' #remove /\
 	
 #######################################################################
     return $baseFilename
@@ -329,6 +331,7 @@ function Resolve-Metadata-Filename {
 	$metadataFilename = $metadataFilename -replace '%unix_timestamp%', $unixTimestamp
 	#remove invalid characters
 	$metadataFilename = $metadataFilename -replace $regex, ''
+	$metadataFilename = $metadataFilename -replace '[\\/]', ' ' #remove /\
 	
 	$metadataFilename += ".json"
 #######################################################################
@@ -379,6 +382,7 @@ function Resolve-Pixiv-Folder-Name {
 		$psResolvedChapterFolder = $psResolvedChapterFolder -replace '%unix_timestamp%', $unixTimestamp
 	
 		$sanitizedChapterFolderName = $psResolvedChapterFolder -replace $regex, ''
+		$sanitizedChapterFolderName = $sanitizedChapterFolderName -replace '[\\/]', ' ' #remove /\
 		Join-Path -Path $galleryMainFolder -ChildPath $sanitizedChapterFolderName
 	} else { 
 		$galleryMainFolder
