@@ -162,6 +162,33 @@ function Create-Database-If-It-Doesnt-Exist {
 			);"
 			Invoke-SqliteQuery -DataSource $DatabasePath -Query $createTableQuery
 			Write-Host "Database created at: $DatabasePath" -ForegroundColor Green
+#######################################################################
+		} elseif ($Site -eq "HentaiEnvy") {
+			$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS URL (url TEXT PRIMARY KEY, last_fetch_date TEXT);"
+			Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
+		
+			$createTableQuery = "CREATE TABLE IF NOT EXISTS Galleries (
+				gallery_id INTEGER PRIMARY KEY,
+				title TEXT,
+				title_alt TEXT,
+				type TEXT,
+				group_name TEXT,
+				artists TEXT,
+				parody TEXT,
+				characters TEXT,
+				post_date TEXT,
+				language TEXT,
+				lang TEXT,
+				filecount INTEGER,
+				tags TEXT,
+				label TEXT,
+				downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
+				favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
+				deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1)),
+				duplicate_or_language_preference INTEGER DEFAULT 0 CHECK (duplicate_or_language_preference IN (0,1))
+			);"
+			Invoke-SqliteQuery -DataSource $DatabasePath -Query $createTableQuery
+			Write-Host "Database created at: $DatabasePath" -ForegroundColor Green
 		}
 	}
 }
@@ -601,6 +628,25 @@ function Rename-Items {
 ##########################################################################
     } catch {
         Write-Host "Error: An unexpected error occurred in Rename-HitomiItems (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
+#######################################################################
+function Convert-BytesToReadableSize {
+    param(
+        [Parameter(Mandatory=$true)]
+        [long]$Bytes
+    )
+
+    if ($Bytes -ge 1TB) {
+        "{0:N2} TB" -f ($Bytes / 1TB)
+    } elseif ($Bytes -ge 1GB) {
+        "{0:N2} GB" -f ($Bytes / 1GB)
+    } elseif ($Bytes -ge 1MB) {
+        "{0:N2} MB" -f ($Bytes / 1MB)
+    } elseif ($Bytes -ge 1KB) {
+        "{0:N2} KB" -f ($Bytes / 1KB)
+    } else {
+        "{0:N0} Bytes" -f $Bytes
     }
 }
 #######################################################################
