@@ -225,7 +225,8 @@ function Resolve-Directory-Name {
 				$prop.Value.Substring(0, $MaxTitleCharacters) 
 			} else { 
 				$prop.Value 
-			} 
+			}
+			$truncatedTitle = $truncatedTitle -replace '[\\/]', ' ' #remove /\
 			$psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $truncatedTitle 	
 		} else {
 			$placeholder = "%$($prop.Name)%"
@@ -237,7 +238,6 @@ function Resolve-Directory-Name {
 	$psResolvedDirectory = $psResolvedDirectory -replace '%unix_timestamp%', $unixTimestamp
 	
 	$psResolvedDirectory = $psResolvedDirectory -replace $regex, ''
-	$psResolvedDirectory = $psResolvedDirectory -replace '[\\/]', ' ' #remove /\
 					
     return $psResolvedDirectory
 }
@@ -275,7 +275,8 @@ function Resolve-Filename {
 			} else { 
 				$prop.Value 
 			} 
-			$baseFilename = $baseFilename -replace $placeholder, $truncatedTitle 	
+			$truncatedTitle = $truncatedTitle -replace '[\\/]', ' ' #remove /\
+			$baseFilename = $baseFilename -replace $placeholder, $truncatedTitle
 		} elseif ($prop.Name -ne 'page_count' -and $prop.Name -ne 'num') {
 			$placeholder = "%$($prop.Name)%"
 			$baseFilename = $baseFilename -replace $placeholder, $prop.Value
@@ -302,7 +303,6 @@ function Resolve-Filename {
 #######################################################################
 	$unixTimestamp = [long]([datetime]::Parse($SQLObject.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
 	$baseFilename = $baseFilename -replace '%unix_timestamp%', $unixTimestamp
-	$baseFilename = $baseFilename -replace '[\\/]', ' ' #remove /\
 	
 #######################################################################
     return $baseFilename
@@ -341,6 +341,7 @@ function Resolve-Metadata-Filename {
 			} else { 
 				$prop.Value 
 			} 
+			$truncatedTitle = $truncatedTitle -replace '[\\/]', ' ' #remove /\
 			$metadataFilename = $metadataFilename -replace $placeholder, $truncatedTitle
 		} else {
 			$placeholder = "%$($prop.Name)%"
@@ -358,7 +359,6 @@ function Resolve-Metadata-Filename {
 	$metadataFilename = $metadataFilename -replace '%unix_timestamp%', $unixTimestamp
 	#remove invalid characters
 	$metadataFilename = $metadataFilename -replace $regex, ''
-	$metadataFilename = $metadataFilename -replace '[\\/]', ' ' #remove /\
 	
 	$metadataFilename += ".json"
 #######################################################################
@@ -396,6 +396,7 @@ function Resolve-Pixiv-Folder-Name {
 				} else { 
 					$prop.Value 
 				} 
+				$truncatedTitle = $truncatedTitle -replace '[\\/]', ' ' #remove /\
 				$psResolvedChapterFolder = $psResolvedChapterFolder -replace $placeholder, $truncatedTitle 	
 			} else {
 				$placeholder = "%$($prop.Name)%"
