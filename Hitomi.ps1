@@ -63,7 +63,7 @@ function New-ComicInfoXml {
         if (-not [string]::IsNullOrWhiteSpace($Gallery.characters)) {
             $summaryLines += "Characters: $($Gallery.characters)"
         }
-        $summaryLines += "Type: $($Gallery.type)"
+        $summaryLines += "Type: $($Gallery.gallery_type)"
         $summaryLines += "Pages: $($Gallery.page_count)"
         $summaryLines += "Language: $($Gallery.language)"
         $root.AppendChild($xml.CreateElement("Summary")).InnerText = $summaryLines -join "`n"
@@ -115,7 +115,7 @@ function New-DetailsJson {
         if (-not [string]::IsNullOrWhiteSpace($Gallery.characters)) {
             $descriptionLines += "Characters: $($Gallery.characters)"
         }
-        $descriptionLines += "Type: $($Gallery.type)"
+        $descriptionLines += "Type: $($Gallery.gallery_type)"
         $descriptionLines += "Pages: $($Gallery.page_count)"
         $descriptionLines += "Language: $($Gallery.language)"
         $description = $descriptionLines -join "`n"
@@ -125,7 +125,7 @@ function New-DetailsJson {
             if (-not [string]::IsNullOrWhiteSpace($Gallery.group_name)) { $Gallery.group_name }
             if (-not [string]::IsNullOrWhiteSpace($Gallery.parody)) { $Gallery.parody }
             if (-not [string]::IsNullOrWhiteSpace($Gallery.characters)) { $Gallery.characters }
-            if (-not [string]::IsNullOrWhiteSpace($Gallery.type)) { $Gallery.type }
+            if (-not [string]::IsNullOrWhiteSpace($Gallery.gallery_type)) { $Gallery.gallery_type }
             if (-not [string]::IsNullOrWhiteSpace($Gallery.language)) { $Gallery.language }
         ) | Where-Object { $_ -ne '' } # Filter out empty strings
         
@@ -214,7 +214,7 @@ function Add-Metadata-To-Database {
                 gallery_id = $jsonContent.gallery_id
                 title = $fixed_Title
                 title_jpn = $fixed_TitleJPN
-                type = $jsonContent.type
+                gallery_type = $jsonContent.type
                 language = $jsonContent.language
                 lang = $jsonContent.lang
                 post_date = $jsonContent.date
@@ -400,7 +400,7 @@ function Download-Gallery {
 
 		
         if (-not ($WhereClause)) {
-			Write-Host "Available columns for query: gallery_id [int], title [string], title_jpn [string], type [string], language [string], lang [string], post_date [string], tags [string], artists [string], group_name [string], parody [string], characters [string], page_count [int], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
+			Write-Host "Available columns for query: gallery_id [int], title [string], title_jpn [string], gallery_type [string], language [string], lang [string], post_date [string], tags [string], artists [string], group_name [string], parody [string], characters [string], page_count [int], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
 			
             $WhereClause = Read-Host "Enter WHERE clause for download"
         }
@@ -573,7 +573,7 @@ function Search-Database {
     try {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 
-        Write-Host "Available columns for search: gallery_id [int], title [string], title_jpn [string], type [string], language [string], lang [string], post_date [string], tags [string], artists [string], group_name [string], parody [string], characters [string], page_count [int], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
+        Write-Host "Available columns for search: gallery_id [int], title [string], title_jpn [string], gallery_type [string], language [string], lang [string], post_date [string], tags [string], artists [string], group_name [string], parody [string], characters [string], page_count [int], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
         
         if (!($WhereClause)) {
             $WhereClause = Read-Host "Enter WHERE clause to search the database (e.g., language = 'english' AND count > 50)"
@@ -623,7 +623,7 @@ function Search-Database {
 					Write-Color "Tags: ", "$($gallery.tags)" -Color Green, White
 					Write-Color "Language: ", "$($gallery.language)" -Color Green, White
 					Write-Color "Post Date: ", "$($gallery.post_date)" -Color Green, White
-					Write-Color "Type: ", "$($gallery.type)" -Color Green, White
+					Write-Color "Type: ", "$($gallery.gallery_type)" -Color Green, White
 					Write-Color "Pages: ", "$($gallery.page_count)" -Color Green, White
                     Write-Host "------------------------------------------" -ForegroundColor Green
                 }
