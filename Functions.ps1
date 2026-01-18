@@ -206,7 +206,7 @@ function Resolve-Directory-Name {
 	$allInvalidChars = ($invalidPathChars + $invalidFileNameChars | Where-Object { $_ -ne '/' -and $_ -ne '\' } | Select-Object -Unique) -join ''
 	$regex = "[$([regex]::Escape($allInvalidChars))]"
 	
-	if ($SiteName -in "Hitomi", "Exhentai") {
+	if ($SiteName -in "Hitomi", "Exhentai", "HentaiEnvy") {
 		$groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($SQLObject.group_name)) { 
 			$SQLObject.group_name 
 		} else {
@@ -275,7 +275,7 @@ function Resolve-Filename {
 	$allInvalidChars = ($invalidPathChars + $invalidFileNameChars | Where-Object { $_ -ne '/' -and $_ -ne '\' } | Select-Object -Unique) -join ''
 	$regex = "[$([regex]::Escape($allInvalidChars))]"
 	
-	if ($SiteName -in "Hitomi", "Exhentai") {
+	if ($SiteName -in "Hitomi", "Exhentai", "HentaiEnvy") {
 		$groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($SQLObject.group_name)) { 
 			$SQLObject.group_name 
 		} else {
@@ -334,7 +334,7 @@ function Resolve-Filename {
 		$baseFilename = $baseFilename -replace '%num%', '{num}'
 	}
 	
-	if ($SiteName -in "Hitomi", "Pixiv") {
+	if ($SiteName -in "Hitomi", "Pixiv", "HentaiEnvy") {
 		$baseFilename = $baseFilename -replace '%page_count%', $SQLObject.page_count
 	} elseif ($SiteName -eq "ExHentai") {
 		$baseFilename = $baseFilename -replace '%filecount%', $SQLObject.filecount
@@ -362,7 +362,7 @@ function Resolve-Metadata-Filename {
 	$allInvalidChars = ($invalidPathChars + $invalidFileNameChars | Where-Object { $_ -ne '/' -and $_ -ne '\' } | Select-Object -Unique) -join ''
 	$regex = "[$([regex]::Escape($allInvalidChars))]"
 	
-	if ($SiteName -in "Hitomi", "Exhentai") {
+	if ($SiteName -in "Hitomi", "Exhentai", "HentaiEnvy") {
 		$groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($SQLObject.group_name)) { 
 			$SQLObject.group_name 
 		} else {
@@ -411,7 +411,7 @@ function Resolve-Metadata-Filename {
 		}
 	}
 #######################################################################
-	if ($SiteName -in "Hitomi", "Exhentai") {
+	if ($SiteName -in "Hitomi", "Exhentai", "HentaiEnvy") {
 		$metadataFilename = $metadataFilename -replace '%id%', $SQLObject.gallery_id
 	} elseif ($SiteName -eq "Pixiv") {
 		$metadataFilename = $metadataFilename -replace '%id%', $SQLObject.post_id
