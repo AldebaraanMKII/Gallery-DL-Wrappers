@@ -207,7 +207,14 @@ function Resolve-Directory-Name {
 	$regex = "[$([regex]::Escape($allInvalidChars))]"
 	
 	if ($SiteName -in "Hitomi", "Exhentai") {
-		$groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($SQLObject.group_name)) { $SQLObject.group_name } else { $SQLObject.artists }
+		$groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($SQLObject.group_name)) { 
+			$SQLObject.group_name 
+		} else {
+			$artistList = ($SQLObject.artists -split ',') | ForEach-Object { $_.Trim() }
+			$limitedArtists = $artistList | Select-Object -First $MaxArtistNames
+			($limitedArtists -join ', ').Trim()
+		}
+		$groupOrArtistValue = $groupOrArtistValue -replace '[\\/]', ' '
 		$psResolvedDirectory = $psResolvedDirectory -replace '%Group_else_Artist%', $groupOrArtistValue
 	}
 ##########################################################################
@@ -228,6 +235,19 @@ function Resolve-Directory-Name {
 			}
 			$truncatedTitle = $truncatedTitle -replace '[\\/]', ' ' #remove /\
 			$psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $truncatedTitle 	
+			
+		} elseif ($prop.Name -eq 'artists') {
+			$placeholder = "%artists%"
+			# Split artists by comma into an array
+			$artistList = ($prop.Value -split ',') | ForEach-Object { $_.Trim() }
+			# Limit to max number of artists (e.g. 3)
+			$limitedArtists = $artistList | Select-Object -First $MaxArtistNames
+			# Join them back into a string
+			$truncatedArtists = ($limitedArtists -join ',').Trim()
+			# Remove slashes
+			$truncatedArtists = $truncatedArtists -replace '[\\/]', ' '
+			$psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $truncatedArtists
+
 		} else {
 			$placeholder = "%$($prop.Name)%"
 			$psResolvedDirectory = $psResolvedDirectory -replace $placeholder, $prop.Value
@@ -256,7 +276,14 @@ function Resolve-Filename {
 	$regex = "[$([regex]::Escape($allInvalidChars))]"
 	
 	if ($SiteName -in "Hitomi", "Exhentai") {
-		$groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($SQLObject.group_name)) { $SQLObject.group_name } else { $SQLObject.artists }
+		$groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($SQLObject.group_name)) { 
+			$SQLObject.group_name 
+		} else {
+			$artistList = ($SQLObject.artists -split ',') | ForEach-Object { $_.Trim() }
+			$limitedArtists = $artistList | Select-Object -First $MaxArtistNames
+			($limitedArtists -join ', ').Trim()
+		}
+		$groupOrArtistValue = $groupOrArtistValue -replace '[\\/]', ' '
 		$baseFilename = $baseFilename -replace '%Group_else_Artist%', $groupOrArtistValue
 	}
 #######################################################################
@@ -268,6 +295,7 @@ function Resolve-Filename {
 				$formattedDate = (Get-Date $SQLObject.post_date).ToString($dateFormat)
 				$baseFilename = $baseFilename -replace $match.Value, $formattedDate
 			}
+			
 		} elseif ($prop.Name -eq 'title') {
 			$placeholder = "%title%"
 			$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) { 
@@ -277,6 +305,19 @@ function Resolve-Filename {
 			} 
 			$truncatedTitle = $truncatedTitle -replace '[\\/]', ' ' #remove /\
 			$baseFilename = $baseFilename -replace $placeholder, $truncatedTitle
+			
+		} elseif ($prop.Name -eq 'artists') {
+			$placeholder = "%artists%"
+			# Split artists by comma into an array
+			$artistList = ($prop.Value -split ',') | ForEach-Object { $_.Trim() }
+			# Limit to max number of artists (e.g. 3)
+			$limitedArtists = $artistList | Select-Object -First $MaxArtistNames
+			# Join them back into a string
+			$truncatedArtists = ($limitedArtists -join ',').Trim()
+			# Remove slashes
+			$truncatedArtists = $truncatedArtists -replace '[\\/]', ' '
+			$baseFilename = $baseFilename -replace $placeholder, $truncatedArtists
+			
 		} elseif ($prop.Name -ne 'page_count' -and $prop.Name -ne 'num') {
 			$placeholder = "%$($prop.Name)%"
 			$baseFilename = $baseFilename -replace $placeholder, $prop.Value
@@ -322,7 +363,14 @@ function Resolve-Metadata-Filename {
 	$regex = "[$([regex]::Escape($allInvalidChars))]"
 	
 	if ($SiteName -in "Hitomi", "Exhentai") {
-		$groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($SQLObject.group_name)) { $SQLObject.group_name } else { $SQLObject.artists }
+		$groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($SQLObject.group_name)) { 
+			$SQLObject.group_name 
+		} else {
+			$artistList = ($SQLObject.artists -split ',') | ForEach-Object { $_.Trim() }
+			$limitedArtists = $artistList | Select-Object -First $MaxArtistNames
+			($limitedArtists -join ', ').Trim()
+		}
+		$groupOrArtistValue = $groupOrArtistValue -replace '[\\/]', ' '
 		$metadataFilename = $metadataFilename -replace '%Group_else_Artist%', $groupOrArtistValue
 	}
 #######################################################################
@@ -334,6 +382,7 @@ function Resolve-Metadata-Filename {
 				$formattedDate = (Get-Date $SQLObject.post_date).ToString($dateFormat)
 				$metadataFilename = $metadataFilename -replace $match.Value, $formattedDate
 			}
+			
 		} elseif ($prop.Name -eq 'title') {
 			$placeholder = "%title%"
 			$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) { 
@@ -343,6 +392,19 @@ function Resolve-Metadata-Filename {
 			} 
 			$truncatedTitle = $truncatedTitle -replace '[\\/]', ' ' #remove /\
 			$metadataFilename = $metadataFilename -replace $placeholder, $truncatedTitle
+			
+		} elseif ($prop.Name -eq 'artists') {
+			$placeholder = "%artists%"
+			# Split artists by comma into an array
+			$artistList = ($prop.Value -split ',') | ForEach-Object { $_.Trim() }
+			# Limit to max number of artists (e.g. 3)
+			$limitedArtists = $artistList | Select-Object -First $MaxArtistNames
+			# Join them back into a string
+			$truncatedArtists = ($limitedArtists -join ',').Trim()
+			# Remove slashes
+			$truncatedArtists = $truncatedArtists -replace '[\\/]', ' '
+			$metadataFilename = $metadataFilename -replace $placeholder, $truncatedArtists
+			
 		} else {
 			$placeholder = "%$($prop.Name)%"
 			$metadataFilename = $metadataFilename -replace $placeholder, $prop.Value
@@ -382,6 +444,7 @@ function Resolve-Pixiv-Folder-Name {
 		# Resolve chapter folder path using PowerShell
 		$psResolvedChapterFolder = $TachiyomiChapterFolderVariable
 		foreach ($prop in $SQLObject.PSObject.Properties) {
+			
 			if ($prop.Name -eq 'post_date') {
 				$match = [regex]::Match($psResolvedChapterFolder, '%(post_)?date_([^%]+)%')
 				if ($match.Success) {
@@ -389,6 +452,7 @@ function Resolve-Pixiv-Folder-Name {
 					$formattedDate = (Get-Date $SQLObject.post_date).ToString($dateFormat)
 					$psResolvedChapterFolder = $psResolvedChapterFolder -replace $match.Value, $formattedDate
 				}
+				
 			} elseif ($prop.Name -eq 'title') {
 				$placeholder = "%title%" # truncate title to max length 
 				$truncatedTitle = if ($prop.Value.Length -gt $MaxTitleCharacters) { 
@@ -397,7 +461,8 @@ function Resolve-Pixiv-Folder-Name {
 					$prop.Value 
 				} 
 				$truncatedTitle = $truncatedTitle -replace '[\\/]', ' ' #remove /\
-				$psResolvedChapterFolder = $psResolvedChapterFolder -replace $placeholder, $truncatedTitle 	
+				$psResolvedChapterFolder = $psResolvedChapterFolder -replace $placeholder, $truncatedTitle
+
 			} else {
 				$placeholder = "%$($prop.Name)%"
 				$psResolvedChapterFolder = $psResolvedChapterFolder -replace $placeholder, $prop.Value
