@@ -753,7 +753,9 @@ function Mark-DuplicateGalleries {
         foreach ($group in $groupedGalleries) {
             if ($group.Count -le 1) { continue } # No duplicates in this group
 
-            Write-Host "Processing group: $($group.Name)" -ForegroundColor Cyan
+			if (-not $DuplicateSupressOutput) {
+				Write-Host "Processing group: $($group.Name)" -ForegroundColor Cyan
+			}
 
             # Sort to find the best one to keep
             $sortedGroup = $group.Group | Sort-Object -Property @{Expression={
@@ -779,14 +781,18 @@ function Mark-DuplicateGalleries {
 			#check if decensored
 			$decensored = if ($galleryToKeep.title -like '*decensored*') { $true } else { $false }
 			
-            Write-Host "  Keeping: $($galleryToKeep.title) (ID: $($galleryToKeep.gallery_id)) (language: $($galleryToKeep.language)) (pages: $($galleryToKeep.filecount)) (date: $($galleryToKeep.post_date)) (Decensored: $decensored)" -ForegroundColor Green
+			if (-not $DuplicateSupressOutput) {
+				Write-Host "  Keeping: $($galleryToKeep.title) (ID: $($galleryToKeep.gallery_id)) (language: $($galleryToKeep.language)) (pages: $($galleryToKeep.filecount)) (date: $($galleryToKeep.post_date)) (Decensored: $decensored)" -ForegroundColor Green
+			}
 
             $duplicates = $sortedGroup | Where-Object { $_.gallery_id -ne $galleryToKeep.gallery_id }
             
             foreach($dup in $duplicates){
 				#check if decensored
 				$decensored = if ($dup.title -like '*decensored*') { $true } else { $false }
-                Write-Host "  Marking as duplicate_or_language_preference: $($dup.title) (ID: $($dup.gallery_id)) (language: $($dup.language)) (pages: $($dup.filecount))  (date: $($dup.post_date)) (Decensored: $decensored)" -ForegroundColor Yellow
+				if (-not $DuplicateSupressOutput) {
+					Write-Host "  Marking as duplicate_or_language_preference: $($dup.title) (ID: $($dup.gallery_id)) (language: $($dup.language)) (pages: $($dup.filecount))  (date: $($dup.post_date)) (Decensored: $decensored)" -ForegroundColor Yellow
+				}
                 $galleriesToUpdate.Add($dup.gallery_id)
             }
         }
