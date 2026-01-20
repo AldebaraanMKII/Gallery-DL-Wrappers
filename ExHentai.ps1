@@ -384,6 +384,7 @@ function Invoke-GalleryDL {
             # Write-Host "Executing command: $command" -ForegroundColor Cyan
             $currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
             # Invoke-Expression -Command $command *>&1
+			$stopwatch_2 = [System.Diagnostics.Stopwatch]::StartNew()
             Invoke-Expression -Command $command
 ##########################################################################
             $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
@@ -526,6 +527,7 @@ function Download-Gallery {
 					
 					$gdlArgs += $galleryUrl
 	
+					$stopwatch_2 = [System.Diagnostics.Stopwatch]::StartNew()
 					# Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
 					& $GalleryDLPath $gdlArgs
 					$result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE

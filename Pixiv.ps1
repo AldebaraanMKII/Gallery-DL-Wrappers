@@ -506,8 +506,8 @@ function Download-Post {
 					
 					$gdlArgs += $postUrl
 					
-					# Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
 					$stopwatch_2 = [System.Diagnostics.Stopwatch]::StartNew()
+					# Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
 					& $GalleryDLPath $gdlArgs
 					$result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
 ##########################################################################

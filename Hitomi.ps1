@@ -453,9 +453,9 @@ function Download-Gallery {
 					
 					$gdlArgs += $galleryUrl
 	
+					$stopwatch_2 = [System.Diagnostics.Stopwatch]::StartNew()
 					# Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
 					& $GalleryDLPath $gdlArgs
-					$stopwatch_2 = [System.Diagnostics.Stopwatch]::StartNew()
 					$result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
 ##########################################################################
 					if ($result -eq 'success') {
