@@ -64,7 +64,7 @@ function New-ComicInfoXml {
             $summaryLines += "Characters: $($Gallery.characters)"
         }
         $summaryLines += "Type: $($Gallery.gallery_type)"
-        $summaryLines += "Pages: $($Gallery.page_count)"
+        $summaryLines += "Pages: $($Gallery.filecount)"
         $summaryLines += "Language: $($Gallery.language)"
         $root.AppendChild($xml.CreateElement("Summary")).InnerText = $summaryLines -join "`n"
         $root.AppendChild($xml.CreateElement("Writer")).InnerText = $Gallery.artists
@@ -116,7 +116,7 @@ function New-DetailsJson {
             $descriptionLines += "Characters: $($Gallery.characters)"
         }
         $descriptionLines += "Type: $($Gallery.gallery_type)"
-        $descriptionLines += "Pages: $($Gallery.page_count)"
+        $descriptionLines += "Pages: $($Gallery.filecount)"
         $descriptionLines += "Language: $($Gallery.language)"
         $description = $descriptionLines -join "`n"
 
@@ -224,7 +224,7 @@ function Add-Metadata-To-Database {
                 artists = $fixed_artists
                 parody = $fixed_parody
                 characters = $fixed_characters
-                page_count = [int]$jsonContent.count
+                filecount = [int]$jsonContent.count
                 label = $FixedDirectoryLabel
             }
             $columns = $insertData.Keys -join ', '
@@ -430,7 +430,7 @@ function Download-Gallery {
 
 		
         if (-not ($WhereClause)) {
-			Write-Host "Available columns for query: gallery_id [int], title [string], title_jpn [string], gallery_type [string], language [string], lang [string], tags [string], artists [string], group_name [string], parody [string], characters [string], page_count [int], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
+			Write-Host "Available columns for query: gallery_id [int], title [string], title_jpn [string], gallery_type [string], language [string], lang [string], tags [string], artists [string], group_name [string], parody [string], characters [string], filecount [int], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
 			
             $WhereClause = Read-Host "Enter WHERE clause for download"
         }
@@ -603,7 +603,7 @@ function Search-Database {
     try {
 		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
 
-        Write-Host "Available columns for search: gallery_id [int], title [string], title_jpn [string], gallery_type [string], language [string], lang [string], tags [string], artists [string], group_name [string], parody [string], characters [string], page_count [int], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
+        Write-Host "Available columns for search: gallery_id [int], title [string], title_jpn [string], gallery_type [string], language [string], lang [string], tags [string], artists [string], group_name [string], parody [string], characters [string], filecount [int], label [string], downloaded [int|0/1], favorite [int|0/1], deleted [int|0/1], duplicate_or_language_preference [int|0/1]" -ForegroundColor Green
         
         if (!($WhereClause)) {
             $WhereClause = Read-Host "Enter WHERE clause to search the database (e.g., language = 'english' AND count > 50)"
@@ -635,7 +635,7 @@ function Search-Database {
                     # Write-Host "Tags: $($gallery.tags)"
                     # Write-Host "Language: $($gallery.language)"
                     # Write-Host "Post Date: $($gallery.post_date)"
-                    # Write-Host "Pages: $($gallery.page_count)"
+                    # Write-Host "Pages: $($gallery.filecount)"
                     # Write-Host "--------------------------------"
 					
 					Write-Color "Gallery ID: ", "$($gallery.gallery_id)" -Color Green, White
@@ -653,7 +653,7 @@ function Search-Database {
 					Write-Color "Tags: ", "$($gallery.tags)" -Color Green, White
 					Write-Color "Language: ", "$($gallery.language)" -Color Green, White
 					Write-Color "Type: ", "$($gallery.gallery_type)" -Color Green, White
-					Write-Color "Pages: ", "$($gallery.page_count)" -Color Green, White
+					Write-Color "Pages: ", "$($gallery.filecount)" -Color Green, White
                     Write-Host "------------------------------------------" -ForegroundColor Green
                 }
             }
