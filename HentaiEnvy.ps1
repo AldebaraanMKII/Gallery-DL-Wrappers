@@ -445,7 +445,7 @@ function Download-Gallery {
 				try {
 					$galleryId = $gallery.gallery_id
 					$galleryTitle = $gallery.title
-					$galleryUrl = "https://hentaienvy.com/galleries/$($galleryId).html"
+					$galleryUrl = "https://hentaienvy.com/gallery/$($galleryId)"
 	
 					Write-Host "`nProcessing gallery: $galleryTitle" -ForegroundColor Cyan
 					
