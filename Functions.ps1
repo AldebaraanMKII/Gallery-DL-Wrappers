@@ -340,7 +340,7 @@ function Resolve-Filename {
 	
 	if ($SiteName -in @("Hitomi", "Pixiv")) {
 		$baseFilename = $baseFilename -replace '%page_count%', $SQLObject.page_count
-	} elseif ($SiteName -eq -in @("ExHentai", "HentaiEnvy")) {
+	} elseif ($SiteName -in @("ExHentai", "HentaiEnvy")) {
 		$baseFilename = $baseFilename -replace '%filecount%', $SQLObject.filecount
 	}
 	
