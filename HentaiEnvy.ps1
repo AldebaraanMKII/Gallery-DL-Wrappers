@@ -279,17 +279,27 @@ function Invoke-GalleryDL {
 
             if (-not $lastFetchDate) {
                 Write-Host "No last_fetch_date found in database for $Label. Starting from scratch." -ForegroundColor Yellow
-                $dateFilter = '2000, 1, 1, 0, 0, 0'
+                # $dateFilter = '2000, 1, 1, 0, 0, 0'
+				$lastGalleryID = 0
             } else {
                 $date = [datetime]::ParseExact($lastFetchDate, "yyyy-MM-dd HH:mm:ss", $null)
-                $dateFilter = "$($date.Year), $($date.Month), $($date.Day), $($date.Hour), $($date.Minute), $($date.Second)"
+                # $dateFilter = "$($date.Year), $($date.Month), $($date.Day), $($date.Hour), $($date.Minute), $($date.Second)"
 
                 # Check if enough time has passed since last fetch
+                $timeSinceLastFetch = (New-TimeSpan -Start $date -End (Get-Date)).TotalSeconds
                 if ($timeSinceLastFetch -lt $GalleryDLMetadataCooldownSeconds) {
                     Write-Host "Skipping $Label ($URL). Last fetch was $($timeSinceLastFetch) seconds ago, which is less than the $($GalleryDLMetadataCooldownSeconds) second cooldown." -ForegroundColor Yellow
                     continue # Skip to the next item in the UrlList
                 } else {
-					Write-Host "Filtering from date: $date." -ForegroundColor Cyan
+					$lastGalleryIDQuery = "SELECT last_gallery_id FROM URL WHERE url = '$URL'"
+					$lastGalleryID = (Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $lastGalleryIDQuery).last_gallery_id
+					
+					if (-not $lastGalleryID) {
+						Write-Host "No last_gallery_id found in database for $Label. Starting from scratch." -ForegroundColor Yellow
+						$lastGalleryID = 0
+					} else {
+						Write-Host "Filtering from Gallery ID: $lastGalleryID." -ForegroundColor Cyan
+					}
 				}
             }
 			
@@ -300,7 +310,7 @@ function Invoke-GalleryDL {
 			}
 ##########################################################################
 			# $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' -P 'metadata@post' -O filename='({gallery_id}) {title[:$MaxTitleCharacters]}.json' -O exclude='[`"frames`"]' "
-			$command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' -P 'metadata@post' -O filename='({gallery_id}) {title[:$MaxTitleCharacters]}.json' -O exclude='[`"frames`"]' "
+			$command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'int($lastGalleryID) < gallery_id or terminate()' -P 'metadata@post' -O filename='({gallery_id}) {title[:$MaxTitleCharacters]}.json' -O exclude='[`"frames`"]' "
 
 			if ($GalleryDLVerbose) {
 				$command += "--verbose "
@@ -315,7 +325,26 @@ function Invoke-GalleryDL {
 ##########################################################################
             $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
             if ($result -eq 'success') {
-                $updateQuery = "INSERT OR REPLACE INTO URL (url, last_fetch_date) VALUES ('$URL', '$currentDate');"
+##########################################################################
+				$jsonFiles = Get-ChildItem -Path $MetadataArchiveFolder -Filter "*.json" -File
+				if ($jsonFiles) {
+					$minGid = $null
+					foreach ($file in $jsonFiles) {
+						if ($file.BaseName -match '\((\d+)\)') {
+							$gid = [int]$Matches[1]
+							if ($null -eq $minGid -or $gid -lt $minGid) {
+								$minGid = $gid
+							}
+						}
+					}
+					if ($null -ne $minGid) {
+						$lastGalleryID = $minGid
+					}
+				} else {
+					$lastGalleryID = 0
+				}
+##########################################################################
+                $updateQuery = "INSERT OR REPLACE INTO URL (url, last_fetch_date, last_gallery_id) VALUES ('$URL', '$currentDate', '$lastGalleryID');"
                 Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 				
 				$stopwatch_2.Stop()
@@ -329,8 +358,8 @@ function Invoke-GalleryDL {
         }
 		$stopwatch_main.Stop()
 		Write-Host "`n(Total) Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
-    }
-    catch {
+##########################################################################
+    } catch {
         Write-Host "Error: An unexpected error occurred in Invoke-GalleryDL (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
     }
 }

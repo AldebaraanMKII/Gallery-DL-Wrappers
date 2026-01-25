@@ -289,7 +289,7 @@ function Invoke-GalleryDL {
                     Write-Host "Skipping $Label ($URL). Last fetch was $($timeSinceLastFetch) seconds ago, which is less than the $($GalleryDLMetadataCooldownSeconds) second cooldown." -ForegroundColor Yellow
                     continue # Skip to the next item in the UrlList
                 } else {
-					Write-Host "Filtering from date: $date." -ForegroundColor Cyan
+					# Write-Host "Filtering from date: $date." -ForegroundColor Cyan
 				}
             }
 			
