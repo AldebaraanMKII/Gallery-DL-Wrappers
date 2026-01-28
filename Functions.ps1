@@ -180,7 +180,6 @@ function Create-Database-If-It-Doesnt-Exist {
 				artists TEXT,
 				parody TEXT,
 				characters TEXT,
-				post_date TEXT,
 				language TEXT,
 				lang TEXT,
 				filecount INTEGER,
@@ -212,7 +211,7 @@ function Resolve-Directory-Name {
 	
 	if ($SiteName -in @("Hitomi", "Exhentai", "HentaiEnvy")) {
 		$groupOrArtistValue = if (-not [string]::IsNullOrWhiteSpace($SQLObject.group_name)) { 
-			$SQLObject.group_name 
+			$SQLObject.group_name
 		} else {
 			$artistList = ($SQLObject.artists -split ',') | ForEach-Object { $_.Trim() }
 			$limitedArtists = $artistList | Select-Object -First $MaxArtistNames
@@ -229,6 +228,9 @@ function Resolve-Directory-Name {
 				$dateFormat = $match.Groups[2].Value
 				$formattedDate = (Get-Date $SQLObject.post_date).ToString($dateFormat)
 				$psResolvedDirectory = $psResolvedDirectory -replace $match.Value, $formattedDate
+				
+				$unixTimestamp = [long]([datetime]::Parse($SQLObject.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+				$psResolvedDirectory = $psResolvedDirectory -replace '%unix_timestamp%', $unixTimestamp
 			}
 		} elseif ($prop.Name -eq 'title') {
 			$placeholder = "%title%" # truncate title to max length 
@@ -258,9 +260,6 @@ function Resolve-Directory-Name {
 		}
 	}
 #######################################################################
-	$unixTimestamp = [long]([datetime]::Parse($SQLObject.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-	$psResolvedDirectory = $psResolvedDirectory -replace '%unix_timestamp%', $unixTimestamp
-	
 	$psResolvedDirectory = $psResolvedDirectory -replace $regex, ''
 					
     return $psResolvedDirectory
@@ -298,6 +297,9 @@ function Resolve-Filename {
 				$dateFormat = $match.Groups[2].Value
 				$formattedDate = (Get-Date $SQLObject.post_date).ToString($dateFormat)
 				$baseFilename = $baseFilename -replace $match.Value, $formattedDate
+				
+				$unixTimestamp = [long]([datetime]::Parse($SQLObject.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+				$baseFilename = $baseFilename -replace '%unix_timestamp%', $unixTimestamp
 			}
 			
 		} elseif ($prop.Name -eq 'title') {
@@ -344,11 +346,7 @@ function Resolve-Filename {
 		$baseFilename = $baseFilename -replace '%filecount%', $SQLObject.filecount
 	}
 	
-	$baseFilename = $baseFilename -replace '%extension%', '{extension}'
-#######################################################################
-	$unixTimestamp = [long]([datetime]::Parse($SQLObject.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-	$baseFilename = $baseFilename -replace '%unix_timestamp%', $unixTimestamp
-	
+	$baseFilename = $baseFilename -replace '%extension%', '{extension}'	
 #######################################################################
     return $baseFilename
 }
@@ -385,6 +383,9 @@ function Resolve-Metadata-Filename {
 				$dateFormat = $match.Groups[2].Value
 				$formattedDate = (Get-Date $SQLObject.post_date).ToString($dateFormat)
 				$metadataFilename = $metadataFilename -replace $match.Value, $formattedDate
+				
+				$unixTimestamp = [long]([datetime]::Parse($SQLObject.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+				$baseFilename = $baseFilename -replace '%unix_timestamp%', $unixTimestamp
 			}
 			
 		} elseif ($prop.Name -eq 'title') {
@@ -421,8 +422,6 @@ function Resolve-Metadata-Filename {
 		$metadataFilename = $metadataFilename -replace '%id%', $SQLObject.post_id
 	}
 #######################################################################
-	$unixTimestamp = [long]([datetime]::Parse($SQLObject.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-	$metadataFilename = $metadataFilename -replace '%unix_timestamp%', $unixTimestamp
 	#remove invalid characters
 	$metadataFilename = $metadataFilename -replace $regex, ''
 	
@@ -455,6 +454,9 @@ function Resolve-Pixiv-Folder-Name {
 					$dateFormat = $match.Groups[2].Value
 					$formattedDate = (Get-Date $SQLObject.post_date).ToString($dateFormat)
 					$psResolvedChapterFolder = $psResolvedChapterFolder -replace $match.Value, $formattedDate
+					
+					$unixTimestamp = [long]([datetime]::Parse($SQLObject.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
+					$baseFilename = $baseFilename -replace '%unix_timestamp%', $unixTimestamp
 				}
 				
 			} elseif ($prop.Name -eq 'title') {
@@ -475,8 +477,6 @@ function Resolve-Pixiv-Folder-Name {
 				}
 			}
 		}
-		$unixTimestamp = [long]([datetime]::Parse($SQLObject.post_date).Subtract((Get-Date "1970-01-01")).TotalSeconds)
-		$psResolvedChapterFolder = $psResolvedChapterFolder -replace '%unix_timestamp%', $unixTimestamp
 	
 		$sanitizedChapterFolderName = $psResolvedChapterFolder -replace $regex, ''
 		$sanitizedChapterFolderName = $sanitizedChapterFolderName -replace '[\\/]', ' ' #remove /\

@@ -525,9 +525,14 @@ function Download-Gallery {
 						Write-Host "Skipping $galleryTitle due to previous errors." -ForegroundColor Yellow
 						$stopwatch_2.Stop()
 					}
-				}
-				catch {
-					Write-Host "Error: An error occurred while processing gallery '$($gallery.title)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+				} catch {
+					Write-Host ("Error: An unexpected error occurred in {0} (function {1}, script {2}, line {3}): {4}" -f `
+						$_.InvocationInfo.MyCommand.Name,      # Function or command name
+						$_.InvocationInfo.FunctionName,        # Function name (if inside a function)
+						$_.InvocationInfo.ScriptName,          # Script file name
+						$_.InvocationInfo.ScriptLineNumber,    # Line number
+						$_.Exception.Message                   # Exception message
+					) -ForegroundColor Red
 				}
 			}
 ##########################################################################
@@ -537,9 +542,14 @@ function Download-Gallery {
 ##########################################################################
 		$stopwatch_main.Stop()
 		Write-Host "`n(Total) Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
-    }
-    catch {
-        Write-Host "Error: An unexpected error occurred in Download-Gallery (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+    } catch {
+		Write-Host ("Error: An unexpected error occurred in {0} (function {1}, script {2}, line {3}): {4}" -f `
+			$_.InvocationInfo.MyCommand.Name,      # Function or command name
+			$_.InvocationInfo.FunctionName,        # Function name (if inside a function)
+			$_.InvocationInfo.ScriptName,          # Script file name
+			$_.InvocationInfo.ScriptLineNumber,    # Line number
+			$_.Exception.Message                   # Exception message
+		) -ForegroundColor Red
     }
 }
 ##########################################################################
@@ -588,7 +598,13 @@ function Mark-Favorites {
         }
     }
     catch {
-        Write-Host "Error: An unexpected error occurred in Mark-Favorites (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+		Write-Host ("Error: An unexpected error occurred in {0} (function {1}, script {2}, line {3}): {4}" -f `
+			$_.InvocationInfo.MyCommand.Name,      # Function or command name
+			$_.InvocationInfo.FunctionName,        # Function name (if inside a function)
+			$_.InvocationInfo.ScriptName,          # Script file name
+			$_.InvocationInfo.ScriptLineNumber,    # Line number
+			$_.Exception.Message                   # Exception message
+		) -ForegroundColor Red
     }
 }
 ##########################################################################
@@ -663,9 +679,14 @@ function Search-Database {
 
 		$stopwatch_main.Stop()
 		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
-    }
-    catch {
-        Write-Host "Error: An unexpected error occurred in Search-Database (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+    } catch {
+		Write-Host ("Error: An unexpected error occurred in {0} (function {1}, script {2}, line {3}): {4}" -f `
+			$_.InvocationInfo.MyCommand.Name,      # Function or command name
+			$_.InvocationInfo.FunctionName,        # Function name (if inside a function)
+			$_.InvocationInfo.ScriptName,          # Script file name
+			$_.InvocationInfo.ScriptLineNumber,    # Line number
+			$_.Exception.Message                   # Exception message
+		) -ForegroundColor Red
     }
 }
 ##########################################################################
@@ -756,7 +777,13 @@ function Mark-DuplicateGalleries {
         Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
 ##########################################################################
     } catch {
-        Write-Host "Error: An unexpected error occurred in Mark-DuplicateGalleries (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+		Write-Host ("Error: An unexpected error occurred in {0} (function {1}, script {2}, line {3}): {4}" -f `
+			$_.InvocationInfo.MyCommand.Name,      # Function or command name
+			$_.InvocationInfo.FunctionName,        # Function name (if inside a function)
+			$_.InvocationInfo.ScriptName,          # Script file name
+			$_.InvocationInfo.ScriptLineNumber,    # Line number
+			$_.Exception.Message                   # Exception message
+		) -ForegroundColor Red
     }
 }
 ##########################################################################
