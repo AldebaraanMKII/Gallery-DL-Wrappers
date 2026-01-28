@@ -298,7 +298,7 @@ function Invoke-GalleryDL {
 						Write-Host "No last_gallery_id found in database for $Label. Starting from scratch." -ForegroundColor Yellow
 						$lastGalleryID = 0
 					} else {
-						Write-Host "Filtering from Gallery ID: $lastGalleryID." -ForegroundColor Cyan
+						Write-Host "Filtering from Gallery ID: $lastGalleryID." -ForegroundColor Green
 					}
 				}
             }
@@ -307,6 +307,26 @@ function Invoke-GalleryDL {
 			$MetadataArchiveFolder = Join-Path $AbsoluteDownloadPath "MetadataTemp\$Label"
 			if (-not (Test-Path -Path $MetadataArchiveFolder)) {
 				New-Item -Path $MetadataArchiveFolder -ItemType Directory -Force | Out-Null
+			}
+			
+##########################################################################
+			$jsonFiles = Get-ChildItem -Path $MetadataArchiveFolder -Filter "*.json" -File
+			if ($jsonFiles) {
+				$minGid = $null
+				foreach ($file in $jsonFiles) {
+					if ($file.BaseName -match '\((\d+)\)') {
+						$gid = [int]$Matches[1]
+						if ($null -eq $maxGid -or $gid -gt $maxGid) {
+							$maxGid = $gid
+						}
+					}
+				}
+				if ($null -ne $maxGid) {
+					$lastGalleryID = $maxGid
+					Write-Host "Found json with Gallery ID: $lastGalleryID. Filtering from that." -ForegroundColor Green
+				}
+			} else {
+				$lastGalleryID = 0
 			}
 ##########################################################################
 			# $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' -P 'metadata@post' -O filename='({gallery_id}) {title[:$MaxTitleCharacters]}.json' -O exclude='[`"frames`"]' "
@@ -332,13 +352,13 @@ function Invoke-GalleryDL {
 					foreach ($file in $jsonFiles) {
 						if ($file.BaseName -match '\((\d+)\)') {
 							$gid = [int]$Matches[1]
-							if ($null -eq $minGid -or $gid -lt $minGid) {
-								$minGid = $gid
+							if ($null -eq $maxGid -or $gid -gt $maxGid) {
+								$maxGid = $gid
 							}
 						}
 					}
-					if ($null -ne $minGid) {
-						$lastGalleryID = $minGid
+					if ($null -ne $maxGid) {
+						$lastGalleryID = $maxGid
 					}
 				} else {
 					$lastGalleryID = 0
