@@ -62,9 +62,9 @@ function Handle-GalleryDlExitCode {
     Write-Host "Error Type: $errorMessage" -ForegroundColor Red
 
     if ($ExitCode -eq 4) { # HTTP error, often 404
-        return 'not_found'
+        return 'not_found (often 404)'
     } else {
-        return 'error'
+        return "$errorMessage"
     }
 }
 #######################################################################
