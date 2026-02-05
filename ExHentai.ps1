@@ -745,6 +745,13 @@ function Mark-DuplicateGalleries {
             # Also remove decensored tag for grouping purposes
             $normalizedTitle = $normalizedTitle -replace '\(decensored\)', ''
             $normalizedTitle = $normalizedTitle.Trim()
+			
+            # Remove Chinese characters (CJK Unified Ideographs: \u4E00-\u9FFF) 
+			$normalizedTitle = $normalizedTitle -replace '[\u4E00-\u9FFF]', '' 
+			# Remove Korean characters (Hangul syllables: \uAC00-\uD7AF, Jamo: \u1100-\u11FF) 
+			$normalizedTitle = $normalizedTitle -replace '[\uAC00-\uD7AF\u1100-\u11FF]', '' 
+			# Trim again to clean up spaces 
+			$normalizedTitle = $normalizedTitle.Trim()
             
             $_ | Add-Member -MemberType NoteProperty -Name 'NormalizedTitle' -Value $normalizedTitle -Force
             $_ | Add-Member -MemberType NoteProperty -Name 'CompositeKey' -Value "$($normalizedTitle)::$($_.artists)" -Force
