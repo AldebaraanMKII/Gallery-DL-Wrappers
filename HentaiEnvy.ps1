@@ -690,7 +690,11 @@ function Search-Database {
 					Write-Color "Language: ", "$($gallery.language)" -Color Green, White
 					Write-Color "Type: ", "$($gallery.gallery_type)" -Color Green, White
 					Write-Color "Pages: ", "$($gallery.filecount)" -Color Green, White
-                    Write-Host "------------------------------------------" -ForegroundColor Green
+					Write-Color "Downloaded: ", ($gallery.downloaded -eq 0 ? "No" : "Yes") -Color Green, White
+					Write-Color "Favorite: ", ($gallery.favorite -eq 0 ? "No" : "Yes") -Color Green, White
+					Write-Color "Deleted: ", ($gallery.deleted -eq 0 ? "No" : "Yes") -Color Green, White
+					Write-Color "Duplicate: ", ($gallery.duplicate_or_language_preference -eq 0 ? "No" : "Yes") -Color Green, White
+                    Write-Host "--------------------------------------------------" -ForegroundColor Green
                 }
             }
         } else {

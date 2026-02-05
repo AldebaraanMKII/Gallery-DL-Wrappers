@@ -703,7 +703,11 @@ function Search-Database {
 					Write-Color "Type: ", "$($gallery.eh_category)" -Color Green, White
 					Write-Color "Pages: ", "$($gallery.filecount)" -Color Green, White
 					Write-Color "Size: ", "$(Convert-BytesToReadableSize -Bytes $gallery.filesize)" -Color Green, White
-                    Write-Host "------------------------------------------" -ForegroundColor Green
+					Write-Color "Downloaded: ", ($gallery.downloaded -eq 0 ? "No" : "Yes") -Color Green, White
+					Write-Color "Favorite: ", ($gallery.favorite -eq 0 ? "No" : "Yes") -Color Green, White
+					Write-Color "Deleted: ", ($gallery.deleted -eq 0 ? "No" : "Yes") -Color Green, White
+					Write-Color "Duplicate: ", ($gallery.duplicate_or_language_preference -eq 0 ? "No" : "Yes") -Color Green, White
+                    Write-Host "--------------------------------------------------" -ForegroundColor Green
 		        }
 		    }
 ##########################################################################

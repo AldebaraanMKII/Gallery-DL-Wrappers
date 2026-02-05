@@ -730,7 +730,11 @@ function Search-Database {
 						Write-Color "AI: ", "yes" -Color Green, White
 					}
 					Write-Color "Rating: ", "$($post.rating)" -Color Green, White
-                    Write-Host "------------------------------------------" -ForegroundColor Green
+					Write-Color "Downloaded: ", ($gallery.downloaded -eq 0 ? "No" : "Yes") -Color Green, White
+					Write-Color "Favorite: ", ($gallery.favorite -eq 0 ? "No" : "Yes") -Color Green, White
+					Write-Color "Deleted: ", ($gallery.deleted -eq 0 ? "No" : "Yes") -Color Green, White
+					Write-Color "Duplicate: ", ($gallery.duplicate_or_language_preference -eq 0 ? "No" : "Yes") -Color Green, White
+                    Write-Host "--------------------------------------------------" -ForegroundColor Green
                 }
             }
         } else {
