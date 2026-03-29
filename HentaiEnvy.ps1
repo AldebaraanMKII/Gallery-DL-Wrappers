@@ -22,6 +22,11 @@ param (
 . "$PSScriptRoot/Functions.ps1"
 
 Create-Database-If-It-Doesnt-Exist -DatabasePath $DatabasePath -Site "HentaiEnvy"
+#Set the defaults for DB
+$temp_query = "PRAGMA default_cache_size = $PRAGMA_default_cache_size;"
+Invoke-SqliteQuery -DataSource $DatabasePath -Query $temp_query
+$temp_query = "PRAGMA journal_mode = WAL;"
+Invoke-SqliteQuery -DataSource $DatabasePath -Query $temp_query
 
 if (-not (Test-Path -Path $DownloadPath)) {
 	New-Item -ItemType Directory -Path $DownloadPath -Force | Out-Null
