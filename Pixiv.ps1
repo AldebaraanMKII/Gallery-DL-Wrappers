@@ -624,55 +624,6 @@ function Download-Post {
     }
 }
 ##########################################################################
-function Mark-FavoritePosts {
-    <#
-    .SYNOPSIS
-        Scans specified directories for posts and marks them as favorites in the SQLite database.
-    #>
-    try {
-		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
-        if (-not $FavoriteDirectories) {
-            Write-Host "Warning: No favorite directories specified in config.ps1. Skipping favorite marking." -ForegroundColor Yellow
-        }
-        else {
-            foreach ($favDir in $FavoriteDirectories) {
-                Write-Host "Scanning favorite directory: $favDir" -ForegroundColor Cyan
-                $infoFiles = Get-ChildItem -Path $favDir -Filter "*.json" -Recurse | Where-Object { $_.Name -ne "details.json" }
-
-                foreach ($file in $infoFiles) {
-                    try {
-                        $jsonContent = Get-Content -LiteralPath $file.FullName | ConvertFrom-Json
-                        $postId = $jsonContent.id
-
-                        if ($postId) {
-                            $checkQuery = "SELECT 1 FROM Posts WHERE post_id = $postId"
-                            $exists = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $checkQuery
-
-                            if ($exists) {
-                                $updateQuery = "UPDATE Posts SET favorite = 1 WHERE post_id = $postId"
-                                Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
-                                Write-Host "Post with ID $postId marked as favorite." -ForegroundColor Green
-                            }
-                            else {
-                                Write-Host "Warning: Post with ID $postId found in favorite directory but not in database. Skipping." -ForegroundColor Yellow
-                            }
-                        }
-                        else {
-                            Write-Host "Warning: info.json file in '$($file.DirectoryName)' does not contain an id. Skipping." -ForegroundColor Yellow
-                        }
-                    }
-                    catch {
-                        Write-Host "Error: An error occurred while processing file '$($file.FullName)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
-                    }
-                }
-            }
-        }
-    }
-    catch {
-        Write-Host "Error: An unexpected error occurred in Mark-FavoritePosts (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
-    }
-}
-##########################################################################
 function Search-Database {
     param (
         [string]$WhereClause
@@ -796,7 +747,7 @@ if ($Function) {
                 Search-Database -WhereClause $Query
             }
         }
-        'Mark-FavoritePosts' { Mark-FavoritePosts }
+        'Mark-Favorites' { Mark-Favorites -SiteName "Pixiv" }
         'Rename-Items' { Rename-Items -SiteName "Pixiv" }
         default { Write-Host "Invalid function name: $Function" -ForegroundColor Red }
     }
@@ -815,11 +766,9 @@ if ($Function) {
         switch ($choice) {
             '1' { Invoke-PostDL }
             '2' { Import-PostInfo }
-            '3' {
-                Download-Post
-            }
+            '3' { Download-Post }
             '4' { Search-Database }
-            '5' { Mark-FavoritePosts }
+            '5' { Mark-Favorites -SiteName "Pixiv" }
             '6' { Rename-Items -SiteName "Pixiv" }
             'q' { return }
         }

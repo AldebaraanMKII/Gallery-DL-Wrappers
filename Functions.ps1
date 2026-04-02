@@ -850,3 +850,67 @@ function Mark-DuplicateGalleries {
     }
 }
 #######################################################################
+function Mark-Favorites {
+	param(
+        [string]$SiteName
+    )
+    <#
+    .SYNOPSIS
+        Scans specified directories for galleries and marks them as favorites in the SQLite database.
+    #>
+    try {
+		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
+        if (-not $FavoriteDirectories) {
+            Write-Host "Warning: No favorite directories specified in config.ps1. Skipping favorite marking." -ForegroundColor Yellow
+        } else {
+            foreach ($favDir in $FavoriteDirectories) {
+                Write-Host "Scanning favorite directory: $favDir" -ForegroundColor Blue
+                $infoFiles = Get-ChildItem -Path $favDir -Filter "*.json" -Recurse | Where-Object { $_.Name -ne "details.json" }
+
+                foreach ($file in $infoFiles) {
+					$jsonContent = Get-Content -LiteralPath $file.FullName | ConvertFrom-Json
+					$galleryId = $null
+					if ($SiteName -in @("Hitomi", "HentaiEnvy")) {
+						$galleryId = $jsonContent.gallery_id
+					} elseif ($SiteName -in @("ExHentai")) {
+						$galleryId = $jsonContent.gid
+					} elseif ($SiteName -in @("Pixiv")) {
+						$galleryId = $jsonContent.id
+					}
+					
+					if ($galleryId) {
+						if ($SiteName -in @("Hitomi", "HentaiEnvy", "ExHentai")) {
+							$checkQuery = "SELECT 1 FROM Galleries WHERE gallery_id = $galleryId"
+						} elseif ($SiteName -in @("Pixiv")) {
+							$checkQuery = "SELECT 1 FROM Posts WHERE post_id = $galleryId"
+						}
+						$exists = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $checkQuery
+					
+						if ($exists) {
+							if ($SiteName -in @("Hitomi", "HentaiEnvy", "ExHentai")) {
+								$updateQuery = "UPDATE Galleries SET favorite = 1 WHERE gallery_id = $galleryId"
+							} elseif ($SiteName -in @("Pixiv")) {
+								$updateQuery = "UPDATE Posts SET favorite = 1 WHERE post_id = $galleryId"
+							}
+							Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
+							Write-Host "ID $galleryId marked as favorite." -ForegroundColor Green
+						} else {
+							Write-Host "Warning: ID $galleryId found in favorite directory but not in database. Skipping." -ForegroundColor Yellow
+						}
+					} else {
+						Write-Host "Warning: .json file in '$($file.DirectoryName)' does not contain a ID for $($SiteName). Skipping." -ForegroundColor Yellow
+					}
+                }
+            }
+        }
+    } catch {
+		Write-Host ("Error: An unexpected error occurred in {0} (function {1}, script {2}, line {3}): {4}" -f `
+			$_.InvocationInfo.MyCommand.Name,      # Function or command name
+			$_.InvocationInfo.FunctionName,        # Function name (if inside a function)
+			$_.InvocationInfo.ScriptName,          # Script file name
+			$_.InvocationInfo.ScriptLineNumber,    # Line number
+			$_.Exception.Message                   # Exception message
+		) -ForegroundColor Red
+    }
+}
+#######################################################################

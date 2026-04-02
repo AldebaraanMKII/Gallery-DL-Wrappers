@@ -594,55 +594,6 @@ function Download-Gallery {
     }
 }
 ##########################################################################
-function Mark-Favorites {
-    <#
-    .SYNOPSIS
-        Scans specified directories for galleries and marks them as favorites in the SQLite database.
-    #>
-    try {
-		$stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
-        if (-not $FavoriteDirectories) {
-            Write-Host "Warning: No favorite directories specified in config.ps1. Skipping favorite marking." -ForegroundColor Yellow
-        }
-        else {
-            foreach ($favDir in $FavoriteDirectories) {
-                Write-Host "Scanning favorite directory: $favDir" -ForegroundColor Cyan
-                $infoFiles = Get-ChildItem -Path $favDir -Filter "*.json" -Recurse | Where-Object { $_.Name -ne "details.json" }
-
-                foreach ($file in $infoFiles) {
-                    try {
-                        $jsonContent = Get-Content -LiteralPath $file.FullName | ConvertFrom-Json
-                        $galleryId = $jsonContent.gid
-
-                        if ($galleryId) {
-                            $checkQuery = "SELECT 1 FROM Galleries WHERE gallery_id = $galleryId"
-                            $exists = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $checkQuery
-
-                            if ($exists) {
-                                $updateQuery = "UPDATE Galleries SET favorite = 1 WHERE gallery_id = $galleryId"
-                                Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
-                                Write-Host "Gallery with ID $galleryId marked as favorite." -ForegroundColor Green
-                            }
-                            else {
-                                Write-Host "Warning: Gallery with ID $galleryId found in favorite directory but not in database. Skipping." -ForegroundColor Yellow
-                            }
-                        }
-                        else {
-                            Write-Host "Warning: .json file in '$($file.DirectoryName)' does not contain a gallery ID. Skipping." -ForegroundColor Yellow
-                        }
-                    }
-                    catch {
-                        Write-Host "Error: An error occurred while processing file '$($file.FullName)' (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
-                    }
-                }
-            }
-        }
-    }
-    catch {
-        Write-Host "Error: An unexpected error occurred in Mark-Favorites (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
-    }
-}
-##########################################################################
 function Search-Database {
     param (
         [string]$WhereClause
@@ -771,7 +722,7 @@ if ($Function) {
                 Search-Database -WhereClause $Query
             }
         }
-        'Mark-Favorites' { Mark-Favorites }
+        'Mark-Favorites' { Mark-Favorites -SiteName "ExHentai" }
         'Mark-DuplicateGalleries' { Mark-DuplicateGalleries -SiteName "ExHentai" }
         'Rename-Items' { Rename-Items -SiteName "ExHentai" }
         default { Write-Host "Invalid function name: $Function" -ForegroundColor Red }
@@ -791,11 +742,9 @@ if ($Function) {
         switch ($choice) {
             '1' { Invoke-GalleryDL }
             '2' { Import-GalleryInfo }
-            '3' {
-                Download-Gallery
-            }
+            '3' { Download-Gallery }
             '4' { Search-Database }
-            '5' { Mark-Favorites }
+            '5' { Mark-Favorites -SiteName "ExHentai" }
             '6' { Mark-DuplicateGalleries -SiteName "ExHentai" }
             '7' { Rename-Items -SiteName "ExHentai" }
             'q' { return }
