@@ -720,3 +720,133 @@ function Convert-BytesToReadableSize {
     }
 }
 #######################################################################
+function Mark-DuplicateGalleries {
+	param(
+        [string]$SiteName
+    )
+    <#
+    .SYNOPSIS
+        Marks duplicate galleries as downloaded based on language preferences and 'decensored' status.
+    #>
+    try {
+        $stopwatch_main = [System.Diagnostics.Stopwatch]::StartNew()
+
+        # 1. Get language preferences
+        $preferredLanguages = $LanguageChoice.Split(',').Trim()
+
+        # 2. Read all non-deleted, duplicate_or_language_preference = 0 galleries
+        $query = "SELECT * FROM Galleries WHERE duplicate_or_language_preference = 0 AND deleted = 0"
+        $galleries = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $query
+        Write-Host "`nFound $($galleries.Count) galleries to process." -ForegroundColor Cyan
+
+        # 3. Normalize titles and group
+        $galleriesWithNormalizedTitle = $galleries | ForEach-Object {
+            $normalizedTitle = $_.title.Trim()
+            # Also remove decensored tag for grouping purposes
+            $normalizedTitle = $normalizedTitle -replace '\(decensored\)', ''
+            $normalizedTitle = $normalizedTitle.Trim()
+			
+            # Remove Chinese characters (CJK Unified Ideographs: \u4E00-\u9FFF) 
+			$normalizedTitle = $normalizedTitle -replace '[\u4E00-\u9FFF]', '' 
+			# Remove Korean characters (Hangul syllables: \uAC00-\uD7AF, Jamo: \u1100-\u11FF) 
+			$normalizedTitle = $normalizedTitle -replace '[\uAC00-\uD7AF\u1100-\u11FF]', '' 
+			# Trim again to clean up spaces 
+			$normalizedTitle = $normalizedTitle.Trim()
+			
+            $_ | Add-Member -MemberType NoteProperty -Name 'NormalizedTitle' -Value $normalizedTitle -Force
+			if ($SiteName -in @("Hitomi", "HentaiEnvy")) {
+				$_ | Add-Member -MemberType NoteProperty -Name 'CompositeKey' -Value "$($normalizedTitle)::$($_.artist)" -Force
+			} elseif ($SiteName -in @("ExHentai")) {
+				$_ | Add-Member -MemberType NoteProperty -Name 'CompositeKey' -Value "$($normalizedTitle)::$($_.artists)" -Force
+			}
+			$_
+        }
+##########################################################################
+        $groupedGalleries = $galleriesWithNormalizedTitle | Group-Object -Property CompositeKey
+
+        $galleriesToUpdate = [System.Collections.Generic.List[object]]::new()
+
+        # 4. Iterate through groups and apply logic
+        foreach ($group in $groupedGalleries) {
+            if ($group.Count -le 1) { continue } # No duplicates in this group
+			
+			if (-not $DuplicateSupressOutput) {
+				Write-Host "Processing group: $($group.Name)" -ForegroundColor Cyan
+			}
+
+            # Sort to find the best one to keep
+            $sortedGroup = $group.Group | Sort-Object -Property @{Expression={
+                    # Priority 1: Language preference (lower index is better)
+                    $langIndex = [array]::IndexOf($preferredLanguages, $_.language)
+                    if ($langIndex -eq -1) { 999 } else { $langIndex }
+                }; Ascending = $true }, @{Expression={
+                    # Priority 2: Decensored (0 is better)
+                    if ($_.title -like '*decensored*') { 0 } else { 1 }
+                }; Ascending = $true }, @{Expression={
+                    # Priority 3: Page count (higher is better)
+					if ($SiteName -in @("Hitomi", "HentaiEnvy")) {
+						[int]$_.count
+					} elseif ($SiteName -in @("ExHentai")) {
+						[int]$_.filecount
+					}
+                }; Descending = $true }, @{Expression={
+                    # Priority 4: Tag count (higher is better)
+                    ($_.tags -split ',').Count
+                }; Descending = $true }, @{Expression={
+                    # Priority 5: Newest first
+                    [datetime]$_.post_date
+                }; Descending = $true }
+
+            $galleryToKeep = $sortedGroup[0]
+			
+			#check if decensored
+			$decensored = if ($galleryToKeep.title -like '*decensored*') { $true } else { $false }
+			
+			if (-not $DuplicateSupressOutput) {
+				if ($SiteName -in @("Hitomi")) {
+					Write-Host "  Keeping: $($galleryToKeep.title) (ID: $($galleryToKeep.gallery_id)) (language: $($galleryToKeep.language)) (pages: $($galleryToKeep.count)) (date: $($galleryToKeep.post_date)) (Decensored: $decensored)" -ForegroundColor Green
+				} elseif ($SiteName -in @("ExHentai")) {
+					Write-Host "  Keeping: $($galleryToKeep.title) (ID: $($galleryToKeep.gallery_id)) (language: $($galleryToKeep.language)) (pages: $($galleryToKeep.filecount)) (date: $($galleryToKeep.post_date)) (Decensored: $decensored)" -ForegroundColor Green
+				} elseif ($SiteName -in @("HentaiEnvy")) {
+					Write-Host "  Keeping: $($galleryToKeep.title) (ID: $($galleryToKeep.gallery_id)) (language: $($galleryToKeep.language)) (pages: $($galleryToKeep.count)) (Decensored: $decensored)" -ForegroundColor Green
+				}
+			}
+
+            $duplicates = $sortedGroup | Where-Object { $_.gallery_id -ne $galleryToKeep.gallery_id }
+            
+            foreach($dup in $duplicates){
+				#check if decensored
+				$decensored = if ($dup.title -like '*decensored*') { $true } else { $false }
+				if (-not $DuplicateSupressOutput) {
+					if ($SiteName -in @("Hitomi")) {
+						Write-Host "  Marking as duplicate_or_language_preference: $($dup.title) (ID: $($dup.gallery_id)) (language: $($dup.language)) (pages: $($dup.count))  (date: $($dup.post_date)) (Decensored: $decensored)" -ForegroundColor Yellow
+					} elseif ($SiteName -in @("ExHentai")) {
+						Write-Host "  Marking as duplicate_or_language_preference: $($dup.title) (ID: $($dup.gallery_id)) (language: $($dup.language)) (pages: $($dup.filecount))  (date: $($dup.post_date)) (Decensored: $decensored)" -ForegroundColor Yellow
+					} elseif ($SiteName -in @("HentaiEnvy")) {
+						Write-Host "  Marking as duplicate_or_language_preference: $($dup.title) (ID: $($dup.gallery_id)) (language: $($dup.language)) (pages: $($dup.count)) (Decensored: $decensored)" -ForegroundColor Yellow
+					}
+				}
+                $galleriesToUpdate.Add($dup.gallery_id)
+            }
+        }
+##########################################################################
+        # 5. Update database
+        if ($galleriesToUpdate.Count -gt 0) {
+            $idsToUpdate = $galleriesToUpdate -join ','
+            $updateQuery = "UPDATE Galleries SET duplicate_or_language_preference = 1 WHERE gallery_id IN ($idsToUpdate)"
+            
+            Write-Host "`nSetting $($galleriesToUpdate.Count) galleries (out of $($galleries.Count)) as duplicate_or_language_preference in the database..." -ForegroundColor Cyan
+            Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
+            Write-Host "Database update complete." -ForegroundColor Green
+        } else {
+            Write-Host "No duplicates found that need updating." -ForegroundColor Yellow
+        }
+
+        $stopwatch_main.Stop()
+        Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+##########################################################################
+    } catch {
+        Write-Host "Error: An unexpected error occurred in Mark-DuplicateGalleries (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
+#######################################################################
