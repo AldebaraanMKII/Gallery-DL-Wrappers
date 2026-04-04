@@ -381,7 +381,7 @@ function Invoke-GalleryDL {
 				New-Item -Path $MetadataTempPath -ItemType Directory -Force | Out-Null
 			}
 ##########################################################################
-            $command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -o extractor.exhentai.cookies=`"$AbsoluteCookiePath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' -P 'metadata@post' -O 'filename=({gid}) {title[:$MaxTitleCharacters]}.json' -O exclude='[`"frames`"]' "
+            $command = "$GalleryDLPath -x $PathToExtractors --config `"$AbsoluteConfigPath`" -o extractor.exhentai.cookies=`"$AbsoluteCookiePath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' -P 'metadata@post' -O 'filename=({gid}) {title[:$MaxTitleCharacters]}.json' -O exclude='[`"frames`"]' "
 			
             if ($GalleryDLVerbose) {
                 $command += "--verbose "
@@ -509,6 +509,7 @@ function Download-Gallery {
 					#endregion
 ##########################################################################
 					$gdlArgs = @(
+						"-X", $PathToExtractors,
 						"--config", $AbsoluteConfigPath,
 						# "-o", "cache.file=$AbsoluteCachePath",
 						"-o", "extractor.exhentai.cookies=$AbsoluteCookiePath",

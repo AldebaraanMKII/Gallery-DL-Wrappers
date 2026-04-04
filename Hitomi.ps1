@@ -306,7 +306,7 @@ function Invoke-GalleryDL {
 				New-Item -Path $MetadataArchiveFolder -ItemType Directory -Force | Out-Null
 			}
 ##########################################################################
-			$command = "$GalleryDLPath --config `"$AbsoluteConfigPath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' -P 'metadata@post' -O filename='({gallery_id}) {title[:$MaxTitleCharacters]}.json' -O exclude='[`"frames`"]' "
+			$command = "$GalleryDLPath -X $PathToExtractors --config `"$AbsoluteConfigPath`" -d `"$AbsoluteDownloadPath`" -o directory='[""MetadataTemp"", ""$Label""]' --post-filter 'datetime($dateFilter) <= date or terminate()' -P 'metadata@post' -O filename='({gallery_id}) {title[:$MaxTitleCharacters]}.json' -O exclude='[`"frames`"]' "
 
 			if ($GalleryDLVerbose) {
 				$command += "--verbose "
@@ -436,6 +436,7 @@ function Download-Gallery {
 					#endregion
 ##########################################################################
 					$gdlArgs = @(
+						"-X", $PathToExtractors,
 						"--config", $AbsoluteConfigPath,
 						# "-o", "cache.file=$AbsoluteCachePath",
 						"-d", $galleryChapterFolder,
@@ -449,7 +450,6 @@ function Download-Gallery {
 						$gdlArgs += "-O", "filename=$gdlMetadataFilenameFormat"
 						$gdlArgs += "-O", "exclude='[`"frames`"]'"
 					# }
-					
 					if ($UseArchiveForDownloads) {
 						$gdlArgs += "--download-archive", "$AbsoluteDownloadArchivePath"
 					}
