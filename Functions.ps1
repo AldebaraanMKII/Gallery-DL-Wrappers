@@ -192,6 +192,58 @@ function Create-Database-If-It-Doesnt-Exist {
 			);"
 			Invoke-SqliteQuery -DataSource $DatabasePath -Query $createTableQuery
 			Write-Host "Database created at: $DatabasePath" -ForegroundColor Green
+#######################################################################
+		} elseif ($Site -eq "Desuarchive") {
+			$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS URL (url TEXT PRIMARY KEY, last_fetch_date TEXT);"
+			Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
+
+			$createTableQuery = "CREATE TABLE IF NOT EXISTS Posts (
+				num INTEGER PRIMARY KEY,
+				thread_num INTEGER,
+				op INTEGER,
+				timestamp INTEGER,
+				post_date TEXT,
+				capcode TEXT,
+				name TEXT,
+				trip TEXT,
+				title TEXT,
+				comment TEXT,
+				board TEXT,
+				media_filename TEXT,
+				media_w INTEGER,
+				media_h INTEGER,
+				media_size INTEGER,
+				media_hash TEXT,
+				label TEXT,
+				downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
+				favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
+				deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
+			);"
+			Invoke-SqliteQuery -DataSource $DatabasePath -Query $createTableQuery
+			Write-Host "Database created at: $DatabasePath" -ForegroundColor Green
+#######################################################################
+		} elseif ($Site -eq "Reddit") {
+			$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS URL (url TEXT PRIMARY KEY, last_fetch_date TEXT);"
+			Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
+
+			$createTableQuery = "CREATE TABLE IF NOT EXISTS Posts (
+				id TEXT PRIMARY KEY,
+				name TEXT,
+				author TEXT,
+				subreddit TEXT,
+				title TEXT,
+				ups INTEGER,
+				num_comments INTEGER,
+				created_utc INTEGER,
+				post_date TEXT,
+				over_18 INTEGER DEFAULT 0 CHECK (over_18 IN (0,1)),
+				label TEXT,
+				downloaded INTEGER DEFAULT 0 CHECK (downloaded IN (0,1)),
+				favorite INTEGER DEFAULT 0 CHECK (favorite IN (0,1)),
+				deleted INTEGER DEFAULT 0 CHECK (deleted IN (0,1))
+			);"
+			Invoke-SqliteQuery -DataSource $DatabasePath -Query $createTableQuery
+			Write-Host "Database created at: $DatabasePath" -ForegroundColor Green
 		}
 	}
 }
@@ -876,6 +928,8 @@ function Mark-Favorites {
 						$galleryId = $jsonContent.gid
 					} elseif ($SiteName -in @("Pixiv")) {
 						$galleryId = $jsonContent.id
+					} elseif ($SiteName -in @("Desuarchive")) {
+						$galleryId = $jsonContent.num
 					}
 					
 					if ($galleryId) {
@@ -883,6 +937,8 @@ function Mark-Favorites {
 							$checkQuery = "SELECT 1 FROM Galleries WHERE gallery_id = $galleryId"
 						} elseif ($SiteName -in @("Pixiv")) {
 							$checkQuery = "SELECT 1 FROM Posts WHERE post_id = $galleryId"
+						} elseif ($SiteName -in @("Desuarchive")) {
+							$checkQuery = "SELECT 1 FROM Posts WHERE num = $galleryId"
 						}
 						$exists = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $checkQuery
 					
@@ -891,6 +947,8 @@ function Mark-Favorites {
 								$updateQuery = "UPDATE Galleries SET favorite = 1 WHERE gallery_id = $galleryId"
 							} elseif ($SiteName -in @("Pixiv")) {
 								$updateQuery = "UPDATE Posts SET favorite = 1 WHERE post_id = $galleryId"
+							} elseif ($SiteName -in @("Desuarchive")) {
+								$updateQuery = "UPDATE Posts SET favorite = 1 WHERE num = $galleryId"
 							}
 							Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 							Write-Host "ID $galleryId marked as favorite." -ForegroundColor Green
