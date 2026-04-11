@@ -472,6 +472,8 @@ function Resolve-Metadata-Filename {
 		$metadataFilename = $metadataFilename -replace '%id%', $SQLObject.gallery_id
 	} elseif ($SiteName -eq "Pixiv") {
 		$metadataFilename = $metadataFilename -replace '%id%', $SQLObject.post_id
+	} elseif ($SiteName -eq "Desuarchive") {
+		$metadataFilename = $metadataFilename -replace '%id%', $SQLObject.num
 	}
 #######################################################################
 	#remove invalid characters
@@ -606,6 +608,12 @@ function Rename-Items {
 							$SQLQuery = "SELECT * FROM Galleries WHERE gallery_id = $JsonID"
 							$IDNotFoundDBMessage = "Warning: Gallery with ID $JsonID not found in the database. Skipping."
 							$ProcessingItemMessage = "`nProcessing gallery:"
+##########################################################################
+						} elseif ($SiteName -eq "Desuarchive") {
+							$JsonID = $jsonContent.num
+							$SQLQuery = "SELECT * FROM Posts WHERE num = $JsonID"
+							$IDNotFoundDBMessage = "Warning: Post with ID $JsonID not found in the database. Skipping."
+							$ProcessingItemMessage = "`nProcessing post: "
 ##########################################################################
 						} else {
 							Write-Host "SiteName not found." -ForegroundColor Red
