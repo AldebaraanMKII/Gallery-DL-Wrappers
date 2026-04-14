@@ -141,7 +141,7 @@ function New-DetailsJson {
             artist = $Gallery.artists
             description = $description
             genre = $genreArray
-            status = "2"
+            status = 2
             "_status values" = @("0 = Unknown", "1 = Ongoing", "2 = Completed", "3 = Licensed")
         } | ConvertTo-Json -Depth 3
         [System.IO.File]::WriteAllText($detailsJsonPath, $detailsJsonContent, [System.Text.UTF8Encoding]::new($false))
