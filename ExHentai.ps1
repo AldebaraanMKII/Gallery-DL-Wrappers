@@ -401,7 +401,10 @@ function Invoke-GalleryDL {
                 Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 				$stopwatch_2.Stop()
 				Write-Host "Finished in $($stopwatch_2.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
-            } else {
+            } elseif ($result -eq 'http error') {
+				Write-Host "Gallery-DL error: Quota limit reached." -ForegroundColor Yellow
+				$stopwatch_2.Stop()            
+			} else {
 				Write-Host "Gallery-DL error: $($result)." -ForegroundColor Red
 				$stopwatch_2.Stop()
 			}
