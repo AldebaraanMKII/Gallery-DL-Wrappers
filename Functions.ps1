@@ -980,3 +980,26 @@ function Mark-Favorites {
     }
 }
 #######################################################################
+function Stop-Stopwatch-And-Output-Time {
+	param (
+		[System.Diagnostics.Stopwatch]$Stopwatch,
+		[string]$Prefix
+	)
+	
+	$Stopwatch.Stop()
+	if ($Prefix -eq "") {
+		Write-Host ("`nFinished in {0} hours {1} minutes {2} seconds ({3} total seconds)." -f `
+		$Stopwatch.Elapsed.Hours, `
+		$Stopwatch.Elapsed.Minutes, `
+		$Stopwatch.Elapsed.Seconds, `
+		$Stopwatch.Elapsed.TotalSeconds) -ForegroundColor Green
+	} else {
+		Write-Host ("`n($($Prefix)) Finished in {0} hours {1} minutes {2} seconds ({3} total seconds)." -f `
+		$Stopwatch.Elapsed.Hours, `
+		$Stopwatch.Elapsed.Minutes, `
+		$Stopwatch.Elapsed.Seconds, `
+		$Stopwatch.Elapsed.TotalSeconds) -ForegroundColor Green
+	}
+
+}
+#######################################################################

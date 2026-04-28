@@ -325,17 +325,14 @@ function Invoke-GalleryDL {
                 $updateQuery = "INSERT OR REPLACE INTO URL (url, last_fetch_date) VALUES ('$URL', '$currentDate');"
                 Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 				
-				$stopwatch_2.Stop()
-				Write-Host "Finished in $($stopwatch_2.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+				Stop-Stopwatch-And-Output-Time -Stopwatch $stopwatch_2 -Prefix ""
 ##########################################################################
             } else {
 				$stopwatch_2.Stop()
 				Write-Host "Gallery-DL error: $($result)." -ForegroundColor Red
-				Write-Host "Finished in $($stopwatch_2.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
 			}
         }
-		$stopwatch_main.Stop()
-		Write-Host "`n(Total) Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+		Stop-Stopwatch-And-Output-Time -Stopwatch $stopwatch_main -Prefix "Total"
     }
     catch {
         Write-Host "Error: An unexpected error occurred in Invoke-GalleryDL (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
@@ -387,8 +384,7 @@ function Import-GalleryInfo {
             Write-Host "Base metadata directory $MetadataBaseDir doesn't exist. Skipping..." -ForegroundColor Yellow
         }
 
-		$stopwatch_main.Stop()
-		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+		Stop-Stopwatch-And-Output-Time -Stopwatch $stopwatch_main -Prefix "Total"
     }
     catch {
         Write-Host "Error: An unexpected error occurred in Import-GalleryInfo (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
@@ -490,8 +486,7 @@ function Download-Gallery {
 						$updateQuery = "UPDATE Galleries SET downloaded = 1 WHERE gallery_id = $galleryId"
 						Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 						Write-Host "Successfully updated database for gallery: $galleryTitle" -ForegroundColor Green
-						$stopwatch_2.Stop()
-						Write-Host "Finished in $($stopwatch_2.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+						Stop-Stopwatch-And-Output-Time -Stopwatch $stopwatch_2 -Prefix ""
 					}
 					elseif ($result -eq 'not_found') {
 						Write-Host "Marking gallery as deleted due to 404 error: $galleryTitle" -ForegroundColor Yellow
@@ -513,8 +508,7 @@ function Download-Gallery {
 			Write-Host "Found 0 results." -ForegroundColor Red
 		}
 ##########################################################################
-		$stopwatch_main.Stop()
-		Write-Host "`n(Total) Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+		Stop-Stopwatch-And-Output-Time -Stopwatch $stopwatch_main -Prefix "Total"
     }
     catch {
         Write-Host "Error: An unexpected error occurred in Download-Gallery (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
@@ -595,8 +589,7 @@ function Search-Database {
             Write-Host "No results found for the query." -ForegroundColor Yellow
         }
 
-		$stopwatch_main.Stop()
-		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+		Stop-Stopwatch-And-Output-Time -Stopwatch $stopwatch_main -Prefix "Total"
     }
     catch {
         Write-Host "Error: An unexpected error occurred in Search-Database (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red

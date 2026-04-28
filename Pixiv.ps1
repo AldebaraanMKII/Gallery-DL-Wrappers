@@ -367,8 +367,7 @@ function Invoke-PostDL {
                         $updateQuery = "INSERT OR REPLACE INTO Usernames (user_id, username, profile_image, last_fetch_date, deleted) VALUES ($user_id, '$username', '$profileImageUrl', '$currentDate', 0);"
                     }
                 }
-				$stopwatch_2.Stop()
-				Write-Host "Finished in $($stopwatch_2.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+				Stop-Stopwatch-And-Output-Time -Stopwatch $stopwatch_2 -Prefix ""
 ##########################################################################
             } elseif ($result -eq 'not_found') {
                 Write-Host "Marking as deleted due to 404 error: $username (ID: $user_id)" -ForegroundColor Yellow
@@ -381,8 +380,7 @@ function Invoke-PostDL {
 				$stopwatch_2.Stop()
 			}
         }
-		$stopwatch_main.Stop()
-		Write-Host "`n(Total) Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+		Stop-Stopwatch-And-Output-Time -Stopwatch $stopwatch_main -Prefix "Total"
     }
     catch {
         Write-Host "Error: An unexpected error occurred in Invoke-PostDL (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
@@ -436,8 +434,7 @@ function Import-PostInfo {
             Write-Host "Directory $MetadataDir doesn't exist. Skipping..." -ForegroundColor Yellow
         }
 
-		$stopwatch_main.Stop()
-		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+		Stop-Stopwatch-And-Output-Time -Stopwatch $stopwatch_main -Prefix "Total"
     }
     catch {
         Write-Host "Error: An unexpected error occurred in Import-PostInfo (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
@@ -593,8 +590,7 @@ function Download-Post {
 						Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 						Write-Host "Successfully updated database for post: $postTitle" -ForegroundColor Green
 						
-						$stopwatch_2.Stop()
-						Write-Host "Finished in $($stopwatch_2.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+						Stop-Stopwatch-And-Output-Time -Stopwatch $stopwatch_2 -Prefix ""
 					}
 					elseif ($result -eq 'not_found') {
 						Write-Host "Marking post as deleted due to 404 error: $postTitle" -ForegroundColor Yellow
@@ -616,8 +612,7 @@ function Download-Post {
 			Write-Host "Found 0 results." -ForegroundColor Red
 		}
 ##########################################################################
-		$stopwatch_main.Stop()
-		Write-Host "`n(Total) Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+		Stop-Stopwatch-And-Output-Time -Stopwatch $stopwatch_main -Prefix "Total"
     }
     catch {
         Write-Host "Error: An unexpected error occurred in Download-Post (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
@@ -699,8 +694,7 @@ function Search-Database {
             Write-Host "No results found for the query." -ForegroundColor Yellow
         }
 
-		$stopwatch_main.Stop()
-		Write-Host "Finished in $($stopwatch_main.Elapsed.TotalSeconds) seconds." -ForegroundColor Green
+		Stop-Stopwatch-And-Output-Time -Stopwatch $stopwatch_main -Prefix "Total"
     }
     catch {
         Write-Host "Error: An unexpected error occurred in Search-Database (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)" -ForegroundColor Red
