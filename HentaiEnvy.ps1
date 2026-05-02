@@ -470,7 +470,7 @@ function Download-Gallery {
 					$galleryTitle = $gallery.title
 					$galleryUrl = "https://hentaienvy.com/gallery/$($galleryId)"
 	
-					Write-Host "`nProcessing gallery: $galleryTitle" -ForegroundColor Cyan
+					Write-Host "`nProcessing gallery: $galleryTitle (ID: $galleryId)" -ForegroundColor Cyan
 					
 					#region Path and Filename Resolution
 					$sanitizedDirectoryName = Resolve-Directory-Name -SiteName "HentaiEnvy" -SQLObject $gallery

@@ -496,9 +496,10 @@ function Download-Gallery {
 					$galleryId = $gallery.gallery_id
 					$galleryToken = $gallery.token
 					$galleryTitle = $gallery.title
+					$galleryDate = $gallery.post_date
 					$galleryUrl = "https://exhentai.org/g/$($galleryId)/$($galleryToken)/"
 	
-					Write-Host "`nProcessing gallery: $galleryTitle" -ForegroundColor Cyan
+					Write-Host "`nProcessing gallery: $galleryTitle (ID: $galleryId) (Date: $galleryDate)" -ForegroundColor Cyan
 ##########################################################################
 					#region Path and Filename Resolution
 					$sanitizedDirectoryName = Resolve-Directory-Name -SiteName "ExHentai" -SQLObject $gallery

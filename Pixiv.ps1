@@ -468,9 +468,10 @@ function Download-Post {
 				try {
 					$postId = $post.post_id
 					$postTitle = $post.title
+					$postDate = $post.post_date
 					$postUrl = "https://www.pixiv.net/en/artworks/$($postId)"
 	
-					Write-Host "`nProcessing post: $postTitle" -ForegroundColor Cyan
+					Write-Host "`nProcessing post: $postTitle (ID: $postId) (Date: $postDate)" -ForegroundColor Cyan
 ##########################################################################
 					#region Path and Filename Resolution
 					$sanitizedDirectoryName = Resolve-Directory-Name -SiteName "Pixiv" -SQLObject $post

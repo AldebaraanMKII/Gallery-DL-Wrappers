@@ -419,9 +419,10 @@ function Download-Gallery {
 				try {
 					$galleryId = $gallery.gallery_id
 					$galleryTitle = $gallery.title
+					$galleryDate = $gallery.post_date
 					$galleryUrl = "https://hitomi.la/galleries/$($galleryId).html"
 	
-					Write-Host "`nProcessing gallery: $galleryTitle" -ForegroundColor Cyan
+					Write-Host "`nProcessing gallery: $galleryTitle (ID: $galleryId) (Date: $galleryDate)" -ForegroundColor Cyan
 					
 					#region Path and Filename Resolution
 					$sanitizedDirectoryName = Resolve-Directory-Name -SiteName "Hitomi" -SQLObject $gallery
