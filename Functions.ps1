@@ -795,7 +795,7 @@ function Mark-DuplicateGalleries {
         $preferredLanguages = $LanguageChoice.Split(',').Trim()
 
         # 2. Read all non-deleted, duplicate_or_language_preference = 0 galleries
-        $query = "SELECT * FROM Galleries WHERE duplicate_or_language_preference = 0 AND deleted = 0"
+        $query = "SELECT * FROM Galleries WHERE duplicate_or_language_preference = 0 AND deleted = 0 AND LOWER(artists) NOT LIKE '%osuwaani%"
         $galleries = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $query
         Write-Host "`nFound $($galleries.Count) galleries to process." -ForegroundColor Cyan
 
