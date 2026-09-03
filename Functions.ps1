@@ -68,6 +68,156 @@ function Handle-GalleryDlExitCode {
     }
 }
 #######################################################################
+function Invoke-GalleryDLProcess {
+    <#
+    .SYNOPSIS
+        Runs gallery-dl while streaming its output to the console and capturing it,
+        so that the result can be classified by exit code and log messages.
+    #>
+    param (
+        [string]$FilePath,
+        [string[]]$ArgumentList
+    )
+
+    $lines = [System.Collections.Generic.List[string]]::new()
+    & $FilePath @ArgumentList 2>&1 | ForEach-Object {
+        $text = $_.ToString()
+        $lines.Add($text)
+        Write-Host $text
+    }
+
+    [pscustomobject]@{
+        ExitCode = $LASTEXITCODE
+        Output   = ($lines -join "`n")
+    }
+}
+#######################################################################
+function Get-GalleryDLResult {
+    <#
+    .SYNOPSIS
+        Classifies a gallery-dl run by exit code and output text.
+        gallery-dl uses exit code 4 for BOTH quota-limit aborts and 404/not-found
+        galleries, so the output text has to be checked to tell them apart.
+    .RETURNVALUE
+        'success' | 'quota_limit' | 'not_found' | 'download_error' |
+        'auth_error' | 'challenge' | 'http_error' | 'other'
+    #>
+    param (
+        [int]$ExitCode,
+        [string]$Output
+    )
+
+    if ($ExitCode -eq 0) {
+        return 'success'
+    }
+
+    switch ($ExitCode) {
+        8   { return 'challenge' }
+        16  { return 'auth_error' }
+        32  { return 'input_error' }
+        128 { return 'os_error' }
+    }
+
+    if ($ExitCode -eq 4) {
+        if ($Output -match 'image limit exceeded|image limit reached|not enough gp') {
+            return 'quota_limit'
+        }
+        if ($Output -match 'could not be found') {
+            return 'not_found'
+        }
+        if ($Output -match 'failed to download') {
+            return 'download_error'
+        }
+        return 'http_error'
+    }
+
+    return 'other'
+}
+#######################################################################
+function Initialize-QuotaLimitTable {
+    <#
+    .SYNOPSIS
+        Ensures the ExHentai Data table exists with the current schema (an id
+        PRIMARY KEY that constrains the table to a single row) and migrates
+        legacy tables that lack the id column.
+    #>
+    param (
+        [string]$DatabasePath
+    )
+
+    $columns = Invoke-SqliteQuery -DataSource $DatabasePath -Query "PRAGMA table_info(Data);"
+
+    if (-not $columns) {
+        $createQuery = "CREATE TABLE Data (id INTEGER PRIMARY KEY CHECK (id = 1), last_quota_limit_date TEXT);"
+        Invoke-SqliteQuery -DataSource $DatabasePath -Query $createQuery
+    } elseif (@($columns | ForEach-Object { $_.name }) -notcontains 'id') {
+        $migrateQuery = @"
+DROP TABLE IF EXISTS Data_old;
+ALTER TABLE Data RENAME TO Data_old;
+CREATE TABLE Data (id INTEGER PRIMARY KEY CHECK (id = 1), last_quota_limit_date TEXT);
+INSERT INTO Data (id, last_quota_limit_date) SELECT 1, MAX(last_quota_limit_date) FROM Data_old;
+DROP TABLE Data_old;
+"@
+        Invoke-SqliteQuery -DataSource $DatabasePath -Query $migrateQuery
+    }
+}
+#######################################################################
+function Set-QuotaLimitDate {
+    <#
+    .SYNOPSIS
+        Records the current time as the moment an ExHentai image quota limit was hit.
+    #>
+    param (
+        [string]$DatabasePath
+    )
+
+    Initialize-QuotaLimitTable -DatabasePath $DatabasePath
+
+    $now = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
+    $updateQuery = "INSERT OR REPLACE INTO Data (id, last_quota_limit_date) VALUES (1, '$now');"
+    Invoke-SqliteQuery -DataSource $DatabasePath -Query $updateQuery
+    return $now
+}
+#######################################################################
+function Get-QuotaLimitDate {
+    <#
+    .SYNOPSIS
+        Returns the last recorded quota-limit timestamp, or $null if none is stored.
+    #>
+    param (
+        [string]$DatabasePath
+    )
+
+    Initialize-QuotaLimitTable -DatabasePath $DatabasePath
+
+    $query = "SELECT last_quota_limit_date FROM Data WHERE id = 1;"
+    $result = Invoke-SqliteQuery -DataSource $DatabasePath -Query $query
+    return $result.last_quota_limit_date
+}
+#######################################################################
+function Test-QuotaCooldown {
+    <#
+    .SYNOPSIS
+        Checks whether a quota cooldown is currently active, i.e. the last recorded
+        quota-limit hit happened less than $CooldownSeconds ago.
+    .RETURNVALUE
+        $true if a cooldown is active, $false otherwise.
+    #>
+    param (
+        [string]$DatabasePath,
+        [int]$CooldownSeconds
+    )
+
+    $lastQuotaDate = Get-QuotaLimitDate -DatabasePath $DatabasePath
+    if (-not $lastQuotaDate) {
+        return $false
+    }
+
+    $lastQuota = [datetime]::ParseExact($lastQuotaDate, "yyyy-MM-dd HH:mm:ss", $null)
+    $elapsed = (New-TimeSpan -Start $lastQuota -End (Get-Date)).TotalSeconds
+    return ($elapsed -lt $CooldownSeconds)
+}
+#######################################################################
 function Create-Database-If-It-Doesnt-Exist {
     param (
         [string]$DatabasePath,
@@ -130,7 +280,7 @@ function Create-Database-If-It-Doesnt-Exist {
 			Write-Host "Database created at: $DatabasePath" -ForegroundColor Green
 #######################################################################
 		} elseif ($Site -eq "ExHentai") {
-			$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS Data (last_quota_limit_date TEXT);"
+			$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS Data (id INTEGER PRIMARY KEY CHECK (id = 1), last_quota_limit_date TEXT);"
 			Invoke-SqliteQuery -DataSource $DatabasePath -Query $createUrlTableQuery
 			
 			$createUrlTableQuery = "CREATE TABLE IF NOT EXISTS URL (url TEXT PRIMARY KEY, last_fetch_date TEXT);"

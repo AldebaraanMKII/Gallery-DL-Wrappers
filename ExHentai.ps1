@@ -488,7 +488,14 @@ function Download-Gallery {
         $query = "SELECT * FROM Galleries WHERE $WhereClause"
         $galleries = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $query
 ##########################################################################
-		if ($galleries.Count -gt 0) {
+		$quotaCooldownActive = ($QuotaAction -eq 'cooldown' -and (Test-QuotaCooldown -DatabasePath $AbsoluteDatabasePath -CooldownSeconds $QuotaResetSeconds))
+
+		if ($quotaCooldownActive) {
+			$lastQuotaDate = Get-QuotaLimitDate -DatabasePath $AbsoluteDatabasePath
+			$resumeAt = ([datetime]::ParseExact($lastQuotaDate, "yyyy-MM-dd HH:mm:ss", $null)).AddSeconds($QuotaResetSeconds)
+			Write-Host "A download quota limit was reached at $lastQuotaDate. Skipping downloads until $($resumeAt.ToString('yyyy-MM-dd HH:mm:ss'))." -ForegroundColor Yellow
+			Write-Host "Re-run this function after that time to continue downloading." -ForegroundColor Yellow
+		} elseif ($galleries.Count -gt 0) {
 			Write-Host "`nFound $($galleries.Count) galleries..." -ForegroundColor Cyan
 			
 			foreach ($gallery in $galleries) {
@@ -539,8 +546,23 @@ function Download-Gallery {
 	
 					$stopwatch_2 = [System.Diagnostics.Stopwatch]::StartNew()
 					# Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
-					& $GalleryDLPath $gdlArgs
-					$result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
+					$result = $null
+					$quotaWaitRetries = 0
+					do {
+						$gdlRun = Invoke-GalleryDLProcess -FilePath $GalleryDLPath -ArgumentList $gdlArgs
+						$result = Get-GalleryDLResult -ExitCode $gdlRun.ExitCode -Output $gdlRun.Output
+						
+						Write-Host "`nResult: $result" -ForegroundColor White
+						
+						if ($result -eq 'quota_limit' -and $QuotaAction -eq 'wait' -and $quotaWaitRetries -lt 3) {
+							$quotaWaitRetries++
+							Write-Host "`nGallery-DL error: Quota limit reached." -ForegroundColor Yellow
+							Write-Host "Waiting $QuotaResetSeconds seconds before retrying $galleryTitle (attempt $quotaWaitRetries)..." -ForegroundColor Yellow
+							Start-Sleep -Seconds $QuotaResetSeconds
+						} else {
+							break
+						}
+					} while ($true)
 ##########################################################################
 					if ($result -eq 'success') {
 						Write-Host "Successfully downloaded gallery: $galleryTitle" -ForegroundColor Green
@@ -574,6 +596,13 @@ function Download-Gallery {
 						$updateQuery = "UPDATE Galleries SET deleted = 1 WHERE gallery_id = $galleryId"
 						Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
 						$stopwatch_2.Stop()
+##########################################################################
+					} elseif ($result -eq 'quota_limit') {
+						$lastQuotaDate = Set-QuotaLimitDate -DatabasePath $AbsoluteDatabasePath
+						Write-Host "`nGallery-DL error: Quota limit reached at $lastQuotaDate." -ForegroundColor Yellow
+						Write-Host "Stopping the download batch. Re-run this function after the cooldown to resume." -ForegroundColor Yellow
+						$stopwatch_2.Stop()
+						break
 ##########################################################################
 					} else {
 						Write-Host "Skipping $galleryTitle due to previous errors." -ForegroundColor Yellow
