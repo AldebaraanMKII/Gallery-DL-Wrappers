@@ -348,9 +348,9 @@ function Invoke-GalleryDL {
             $currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
             # Invoke-Expression -Command $command *>&1
 			$stopwatch_2 = [System.Diagnostics.Stopwatch]::StartNew()
-            Invoke-Expression -Command $command
+            $gdlProcess = Invoke-GalleryDLCommand -Command $command
 ##########################################################################
-            $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
+            $result = Get-GalleryDLResult -ExitCode $gdlProcess.ExitCode -Output $gdlProcess.Output
             if ($result -eq 'success') {
 ##########################################################################
 				$jsonFiles = Get-ChildItem -Path $MetadataArchiveFolder -Filter "*.json" -File
@@ -507,9 +507,9 @@ function Download-Gallery {
 					$gdlArgs += $galleryUrl
 	
 					# Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
-					& $GalleryDLPath $gdlArgs
+					$gdlProcess = Invoke-GalleryDLProcess -FilePath $GalleryDLPath -ArgumentList $gdlArgs
 					$stopwatch_2 = [System.Diagnostics.Stopwatch]::StartNew()
-					$result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
+					$result = Get-GalleryDLResult -ExitCode $gdlProcess.ExitCode -Output $gdlProcess.Output
 ##########################################################################
 					if ($result -eq 'success') {
 						Write-Host "Successfully downloaded gallery: $galleryTitle" -ForegroundColor Green

@@ -313,9 +313,9 @@ function Invoke-PostDL {
 			$currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
             # Invoke-Expression -Command $command *>&1
 			$stopwatch_2 = [System.Diagnostics.Stopwatch]::StartNew()
-            Invoke-Expression -Command $command
+            $gdlProcess = Invoke-GalleryDLCommand -Command $command
 ##########################################################################
-            $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
+            $result = Get-GalleryDLResult -ExitCode $gdlProcess.ExitCode -Output $gdlProcess.Output
             if ($result -eq 'success') {
                 # now update profile_image if needed
                 $profileImageUrl = $null
@@ -513,8 +513,8 @@ function Download-Post {
 					
 					$stopwatch_2 = [System.Diagnostics.Stopwatch]::StartNew()
 					# Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
-					& $GalleryDLPath $gdlArgs
-					$result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
+					$gdlProcess = Invoke-GalleryDLProcess -FilePath $GalleryDLPath -ArgumentList $gdlArgs
+					$result = Get-GalleryDLResult -ExitCode $gdlProcess.ExitCode -Output $gdlProcess.Output
 ##########################################################################
 					if ($result -eq 'success') {
 						Write-Host "Successfully downloaded post: $postTitle" -ForegroundColor Green

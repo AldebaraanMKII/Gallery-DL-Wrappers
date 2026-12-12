@@ -40,34 +40,6 @@ function Test-Modules {
     }
 }
 #######################################################################
-function Handle-GalleryDlExitCode {
-    param (
-        [int]$ExitCode
-    )
-    if ($ExitCode -eq 0) {
-        return 'success'
-    }
-
-    Write-Host "gallery-dl process exited with code: $ExitCode" -ForegroundColor Red
-    $errorMessage = switch ($ExitCode) {
-        1   { "unspecified error" }
-        2   { "cmdline arguments error" }
-        4   { "http error" }
-        8   { "challenge error (Cloudflare or DDoS-Guard)" }
-        16  { "auth / login error" }
-        32  { "user input error" }
-        128 { "os error" }
-        default { "unknown error" }
-    }
-    Write-Host "Error Type: $errorMessage" -ForegroundColor Red
-
-    if ($ExitCode -eq 4) { # HTTP error, often 404
-        return 'not_found (often 404)'
-    } else {
-        return "$errorMessage"
-    }
-}
-#######################################################################
 function Invoke-GalleryDLProcess {
     <#
     .SYNOPSIS
@@ -96,8 +68,9 @@ function Get-GalleryDLResult {
     <#
     .SYNOPSIS
         Classifies a gallery-dl run by exit code and output text.
-        gallery-dl uses exit code 4 for BOTH quota-limit aborts and 404/not-found
-        galleries, so the output text has to be checked to tell them apart.
+        Exit code 4 covers 404/not-found galleries as well as other HTTP
+        failures, and quota-limit aborts can be reported as exit code 1,
+        so the output text has to be checked to tell them apart.
     .RETURNVALUE
         'success' | 'quota_limit' | 'not_found' | 'download_error' |
         'auth_error' | 'challenge' | 'http_error' | 'other'
@@ -118,20 +91,47 @@ function Get-GalleryDLResult {
         128 { return 'os_error' }
     }
 
+    # Current gallery-dl versions report quota-limit aborts as a general error
+    # (exit code 1), while older versions/sites may use exit code 4.
+    if ($Output -match 'image limit exceeded|reached the image limit|image limit reached|not enough gp|insufficient gp|quota exceeded') {
+        return 'quota_limit'
+    }
+
     if ($ExitCode -eq 4) {
-        if ($Output -match 'image limit exceeded|image limit reached|not enough gp') {
-            return 'quota_limit'
-        }
-        if ($Output -match 'could not be found') {
+        if ($Output -match 'NotFoundError|could not be found') {
             return 'not_found'
         }
-        if ($Output -match 'failed to download') {
+        if ($Output -match 'failed to download|DownloadError') {
             return 'download_error'
         }
         return 'http_error'
     }
 
     return 'other'
+}
+#######################################################################
+function Invoke-GalleryDLCommand {
+    <#
+    .SYNOPSIS
+        Runs a pre-built gallery-dl command string while streaming its output to
+        the console and capturing it, so the result can be classified by exit
+        code and log messages.
+    #>
+    param (
+        [string]$Command
+    )
+
+    $lines = [System.Collections.Generic.List[string]]::new()
+    Invoke-Expression -Command "$Command 2>&1" | ForEach-Object {
+        $text = $_.ToString()
+        $lines.Add($text)
+        Write-Host $text
+    }
+
+    [pscustomobject]@{
+        ExitCode = $LASTEXITCODE
+        Output   = ($lines -join "`n")
+    }
 }
 #######################################################################
 function Initialize-QuotaLimitTable {
@@ -945,7 +945,7 @@ function Mark-DuplicateGalleries {
         $preferredLanguages = $LanguageChoice.Split(',').Trim()
 
         # 2. Read all non-deleted, duplicate_or_language_preference = 0 galleries
-        $query = "SELECT * FROM Galleries WHERE duplicate_or_language_preference = 0 AND deleted = 0 AND LOWER(artists) NOT LIKE '%osuwaani%"
+        $query = "SELECT * FROM Galleries WHERE duplicate_or_language_preference = 0 AND deleted = 0 AND LOWER(artists) NOT LIKE '%osuwaani%'"
         $galleries = Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $query
         Write-Host "`nFound $($galleries.Count) galleries to process." -ForegroundColor Cyan
 

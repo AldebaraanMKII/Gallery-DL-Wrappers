@@ -318,9 +318,9 @@ function Invoke-GalleryDL {
             $currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
             # Invoke-Expression -Command $command *>&1
 			$stopwatch_2 = [System.Diagnostics.Stopwatch]::StartNew()
-            Invoke-Expression -Command $command
+            $gdlProcess = Invoke-GalleryDLCommand -Command $command
 ##########################################################################
-            $result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
+            $result = Get-GalleryDLResult -ExitCode $gdlProcess.ExitCode -Output $gdlProcess.Output
             if ($result -eq 'success') {
                 $updateQuery = "INSERT OR REPLACE INTO URL (url, last_fetch_date) VALUES ('$URL', '$currentDate');"
                 Invoke-SqliteQuery -DataSource $AbsoluteDatabasePath -Query $updateQuery
@@ -460,8 +460,8 @@ function Download-Gallery {
 	
 					$stopwatch_2 = [System.Diagnostics.Stopwatch]::StartNew()
 					# Write-Host "Executing command: $GalleryDLPath $($gdlArgs -join ' ')" -ForegroundColor Cyan
-					& $GalleryDLPath $gdlArgs
-					$result = Handle-GalleryDlExitCode -ExitCode $LASTEXITCODE
+					$gdlProcess = Invoke-GalleryDLProcess -FilePath $GalleryDLPath -ArgumentList $gdlArgs
+					$result = Get-GalleryDLResult -ExitCode $gdlProcess.ExitCode -Output $gdlProcess.Output
 ##########################################################################
 					if ($result -eq 'success') {
 						Write-Host "Successfully downloaded gallery: $galleryTitle" -ForegroundColor Green
